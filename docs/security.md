@@ -28,7 +28,10 @@
 - All services share one database login, so a compromised service can edit other schemas. Separate logins are needed before the enforcement claim holds against a compromised bank service.
 - Cash withdrawn before tagging cannot be slowed.
 - The trail counts reported money as leaving first, so an account's own money sent after receiving it can be traced as stolen.
-- Two cases that cover the same money can count it twice.
+- Two cases that cover the same money can count it twice, and hold more than was stolen.
+- A held payment from an account under a case cannot be released until the case tag is lifted.
+- An innocent receiver stays limited until a reviewer releases the tag or it expires.
+- Tags are placed only when the case opens. Money that moves after a tag is released or expires is traced but not held again.
 - The risk model is trained on synthetic data only.
 - Shared hashes are only as private as the shared key.
 

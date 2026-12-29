@@ -5,15 +5,21 @@ import networkx as nx
 CASH_ACCOUNT = "000000000000"
 
 
-def follow(reported, later_transfers, amount_paise):
+def nothing_locked(account_number, moment):
+    return 0
+
+
+def follow(reported, later_transfers, amount_paise, locked=nothing_locked):
     tagged = defaultdict(int)
     graph = nx.DiGraph()
     move_tag(graph, reported, amount_paise)
     tagged[reported["to_account"]] = amount_paise
     for transfer in later_transfers:
-        moved = min(transfer["amount_paise"], tagged.get(transfer["from_account"], 0))
+        source = transfer["from_account"]
+        free = tagged.get(source, 0) - locked(source, transfer.get("settled_at"))
+        moved = min(transfer["amount_paise"], max(free, 0))
         if moved:
-            tagged[transfer["from_account"]] -= moved
+            tagged[source] -= moved
             tagged[transfer["to_account"]] += moved
             move_tag(graph, transfer, moved)
     return graph, {account: value for account, value in tagged.items() if value}

@@ -22,3 +22,9 @@ curl -X POST http://localhost:8003/cases -H "authorization: Bearer $REVIEW_TOKEN
 ```bash
 curl http://localhost:8003/cases/1/trail -H "authorization: Bearer $REVIEW_TOKEN"
 ```
+
+Opening the case also holds the traced amounts. To keep or lift a hold, send `confirm` or `release`, for one account or for all.
+
+```bash
+curl -X POST http://localhost:8003/cases/1/review -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d '{"action":"release","account_number":"100000000002"}'
+```

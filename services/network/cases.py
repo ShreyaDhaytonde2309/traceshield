@@ -1,20 +1,34 @@
+from typing import Literal
 from uuid import UUID
 
 from common.auth import require_reviewer
 from common.db import connect
 from fastapi import APIRouter, Depends, HTTPException
-from network.trail import describe, follow
+from network.tags import (
+    ACTIVE,
+    add_tags,
+    case_tags,
+    lock_money,
+    locked_lookup,
+)
+from network.trail import CASH_ACCOUNT, describe, follow
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/cases", dependencies=[Depends(require_reviewer)])
 
 TRANSFER_COLUMNS = "id, from_account, to_account, amount_paise, settled_at, status"
+CASE_COLUMNS = "id, transfer_id, amount_paise, status, opened_at"
 
 
 class NewCase(BaseModel):
     transfer_id: UUID
     amount_paise: int | None = Field(default=None, strict=True, gt=0)
+
+
+class CaseReview(BaseModel):
+    action: Literal["confirm", "release"]
+    account_number: str | None = Field(default=None, pattern=r"^\d{12}$")
 
 
 def find_transfer(db, transfer_id):
@@ -24,24 +38,51 @@ def find_transfer(db, transfer_id):
     ).fetchone()
 
 
+def find_case(db, case_id):
+    case = db.execute(
+        f"SELECT {CASE_COLUMNS} FROM network.cases WHERE id = %s", (case_id,)
+    ).fetchone()
+    if case is None:
+        raise HTTPException(404, "case not found")
+    return case
+
+
+def follow_case(db, case):
+    reported = find_transfer(db, case["transfer_id"])
+    later = db.execute(
+        f"SELECT {TRANSFER_COLUMNS} FROM network.transfers "
+        "WHERE status = 'settled' AND settled_at >= %s AND id <> %s "
+        "ORDER BY settled_at, id",
+        (reported["settled_at"], reported["id"]),
+    ).fetchall()
+    locked = locked_lookup(case_tags(db, case["id"]), case["opened_at"])
+    graph, holdings = follow(reported, later, case["amount_paise"], locked)
+    return reported["from_account"], graph, holdings
+
+
 @router.post("", status_code=201)
-def open_case(case: NewCase):
+def open_case(new: NewCase):
     try:
         with connect() as db:
-            transfer = find_transfer(db, case.transfer_id)
+            lock_money(db, exclusive=True)
+            transfer = find_transfer(db, new.transfer_id)
             if transfer is None:
                 raise HTTPException(404, "transfer not found")
             if transfer["status"] != "settled":
                 raise HTTPException(409, "money has not moved")
-            amount = case.amount_paise or transfer["amount_paise"]
+            amount = new.amount_paise or transfer["amount_paise"]
             if amount > transfer["amount_paise"]:
                 raise HTTPException(422, "amount is larger than the transfer")
-            return db.execute(
+            case = db.execute(
                 "INSERT INTO network.cases (transfer_id, amount_paise) "
-                "VALUES (%s, %s) "
-                "RETURNING id, transfer_id, amount_paise, status, opened_at",
-                (case.transfer_id, amount),
+                f"VALUES (%s, %s) RETURNING {CASE_COLUMNS}",
+                (new.transfer_id, amount),
             ).fetchone()
+            victim, _, holdings = follow_case(db, case)
+            holdings.pop(victim, None)
+            holdings.pop(CASH_ACCOUNT, None)
+            add_tags(db, case["id"], holdings)
+            return {**case, "tags": case_tags(db, case["id"])}
     except UniqueViolation:
         raise HTTPException(409, "a case is already open for this transfer")
 
@@ -49,29 +90,49 @@ def open_case(case: NewCase):
 @router.get("/{case_id}/trail")
 def get_trail(case_id: int):
     with connect() as db:
-        case = db.execute(
-            "SELECT id, transfer_id, amount_paise, status, opened_at "
-            "FROM network.cases WHERE id = %s",
-            (case_id,),
-        ).fetchone()
-        if case is None:
-            raise HTTPException(404, "case not found")
-        reported = find_transfer(db, case["transfer_id"])
-        later = db.execute(
-            f"SELECT {TRANSFER_COLUMNS} FROM network.transfers "
-            "WHERE status = 'settled' AND settled_at >= %s AND id <> %s "
-            "ORDER BY settled_at, id",
-            (reported["settled_at"], reported["id"]),
-        ).fetchall()
+        lock_money(db)
+        case = find_case(db, case_id)
+        victim, graph, holdings = follow_case(db, case)
+        tags = case_tags(db, case_id)
         bank_codes = {
             row["number"]: row["bank_code"]
             for row in db.execute(
                 "SELECT number, bank_code FROM network.accounts"
             ).fetchall()
         }
-    graph, holdings = follow(reported, later, case["amount_paise"])
     return {
         **case,
-        "victim_account": reported["from_account"],
-        **describe(graph, holdings, reported["from_account"], bank_codes),
+        "victim_account": victim,
+        "tags": tags,
+        **describe(graph, holdings, victim, bank_codes),
     }
+
+
+@router.post("/{case_id}/review")
+def review_case(case_id: int, review: CaseReview):
+    if review.action == "confirm":
+        change = "status = 'confirmed'"
+        allowed = "status = 'held' AND expires_at > clock_timestamp()"
+    else:
+        change = "status = 'released', released_at = clock_timestamp()"
+        allowed = ACTIVE
+    with connect() as db:
+        lock_money(db, exclusive=True)
+        find_case(db, case_id)
+        updated = db.execute(
+            f"UPDATE network.tags SET {change} WHERE case_id = %s AND {allowed} "
+            "AND (%s::text IS NULL OR account_number = %s)",
+            (case_id, review.account_number, review.account_number),
+        ).rowcount
+        if not updated:
+            raise HTTPException(409, f"no held money to {review.action}")
+        case = db.execute(
+            "UPDATE network.cases SET status = CASE "
+            "WHEN EXISTS (SELECT 1 FROM network.tags "
+            "WHERE case_id = %s AND status = 'confirmed') THEN 'confirmed' "
+            f"WHEN EXISTS (SELECT 1 FROM network.tags WHERE case_id = %s AND {ACTIVE}) "
+            "THEN 'open' ELSE 'closed' END "
+            f"WHERE id = %s RETURNING {CASE_COLUMNS}",
+            (case_id, case_id, case_id),
+        ).fetchone()
+        return {**case, "tags": case_tags(db, case_id)}

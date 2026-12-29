@@ -47,7 +47,7 @@ export default function Account({ session, onSignOut }) {
 
   if (!data) return <p className="card">{error || "Loading your account"}</p>;
 
-  const { number, balance_paise: balance } = data.account;
+  const { number, balance_paise: balance, held_paise: held } = data.account;
 
   return (
     <>
@@ -56,6 +56,11 @@ export default function Account({ session, onSignOut }) {
           <p className="label">Signed in as {session.name}</p>
           <p className="amount">{money(balance)}</p>
           <p className="label">Account {number}</p>
+          {held > 0 && (
+            <p className="notice warn held">
+              {money(held)} is held for review. You can use {money(balance - held)}.
+            </p>
+          )}
         </div>
         <button className="quiet" onClick={onSignOut}>
           Sign out
