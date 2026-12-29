@@ -11,6 +11,7 @@
 | Customer under threat | Panic PIN returns the normal screen and holds the money |
 | False accusation | Only the tagged amount is held, tags expire, review is required |
 | Altered evidence | Fingerprint anchored on the ledger |
+| Mule account reused against another bank | Shared alert warns or holds the next payment |
 
 ## Known limits
 
@@ -34,6 +35,9 @@
 - Tags are placed only when the case opens. Money that moves after a tag is released or expires is traced but not held again.
 - The risk model is trained on synthetic data only.
 - Shared hashes are only as private as the shared key.
+- The ledger is a single local development chain held in memory. Restarting it erases alerts and fingerprints until they are published again.
+- The ledger node signs for any caller that can reach it, so bank identity is not proven. A real deployment needs a permissioned network with a key for each bank.
+- If the ledger cannot be reached, payments continue without the shared alert signal.
 
 ## Rules
 

@@ -13,7 +13,7 @@ from common.signing import (
     verify,
 )
 from fastapi import FastAPI, HTTPException
-from network import cases
+from network import cases, evidence
 from network.tags import held_amount, lock_money
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ COLUMNS = "id, from_account, to_account, amount_paise, settled_at, status"
 
 app = FastAPI(title="network")
 app.include_router(cases.router)
+app.include_router(evidence.router)
 
 
 class Settlement(BaseModel):

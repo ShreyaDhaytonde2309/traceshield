@@ -7,7 +7,7 @@
 | web | Customer screens and investigator dashboard | React |
 | bank | Login, customers, payees, devices | FastAPI |
 | guard | Signature check, risk score, PIN check, approval | FastAPI, scikit-learn |
-| network | Balances, settlement, money trail, holds | FastAPI, NetworkX |
+| network | Balances, settlement, money trail, holds, evidence | FastAPI, NetworkX |
 | ledger | Shared alerts and evidence fingerprints | Solidity, Hardhat |
 | database | One server, one schema per service | PostgreSQL |
 
@@ -60,6 +60,7 @@ The network takes the money out of the sender account and gives it to nobody. Th
 |---|---|
 | Device has no earlier settled payment | 25 |
 | Receiver never paid before | 20 |
+| Receiver reported for fraud, for each reporting bank | 45 |
 | Amount 5 times the usual or more | 25 |
 | Amount 3 to 5 times the usual | 15 |
 | 3 or more approvals in 10 minutes | 25 |
@@ -87,3 +88,9 @@ Tags are placed when the case opens. A tag lasts 24 hours unless a reviewer conf
 ## Shared alerts
 
 The ledger stores a keyed hash of the flagged account, the reporting bank and the time. The key is shared by member banks and never stored on the ledger. Only registered banks can write. No personal data is stored.
+
+An alert is published when a reviewer confirms a tag, and the bank that holds the victim account is the reporting bank. Releasing the tag withdraws the alert, unless the same bank still confirms that account in another case. The guard reads the alert count straight from the ledger before each payment. One report is enough to ask the payer to confirm, and two are enough to hold the payment. The payer is told how many banks reported the account.
+
+## Evidence file
+
+A reviewer builds a report of a case with the reported transfer, the trail and the tags. The report stays in the bank database, and only its SHA-256 fingerprint goes on the ledger. A report file can be checked later, and any change to it makes the check fail.

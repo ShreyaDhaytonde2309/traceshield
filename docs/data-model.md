@@ -13,6 +13,6 @@
 | network | transfers | id, from_account, to_account, amount_paise, settled_at, status |
 | network | cases | id, transfer_id, amount_paise, status, opened_at |
 | network | tags | case_id, account_number, amount_paise, expires_at, status, released_at |
-| network | evidence | case_id, report, fingerprint, anchored_tx |
+| network | evidence | case_id, report, fingerprint, anchored_tx, created_at |
 
 Money is stored as integer paise. PINs and passwords are stored as salted hashes.

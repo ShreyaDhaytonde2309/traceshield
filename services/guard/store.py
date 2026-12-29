@@ -11,6 +11,7 @@ class Decision:
     reasons: list | None = None
     approval: str | None = None
     refused: bool = False
+    reported_by_banks: int = 0
 
 
 def lock_intent(db, payment_id):

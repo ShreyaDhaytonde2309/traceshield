@@ -89,9 +89,12 @@ def authorize(authorization: Authorization):
     if decision.refused:
         raise HTTPException(403, decision.reason)
     if decision.status in ("confirm_required", "held"):
-        return JSONResponse(
-            {"status": decision.status, "payment_id": str(intent.payment_id)}, 202
-        )
+        body = {
+            "status": decision.status,
+            "payment_id": str(intent.payment_id),
+            "reported_by_banks": decision.reported_by_banks,
+        }
+        return JSONResponse(body, 202)
     outcome = "allow"
     if decision.status == "panic_approved":
         outcome = "hold"
@@ -114,16 +117,23 @@ def decide(db, authorization, stored):
     pin_kind, problem = check_pin(db, intent.from_account, authorization.pin)
     if problem:
         return Decision(status, problem, refused=True)
-    score, reasons = None, None
+    score, reasons, reported = None, None, 0
     if status not in ("approved", "panic_approved"):
-        score, reasons = score_intent(db, intent)
+        score, reasons, reported = score_intent(db, intent)
     if pin_kind == "panic" or status == "panic_approved":
         approval = approve(intent, intent.expires_at, "hold")
         return Decision("panic_approved", "panic PIN used", score, reasons, approval)
     if score is not None and score > VERIFY_UP_TO:
-        return Decision("held", score=score, reasons=reasons)
+        return Decision(
+            "held", score=score, reasons=reasons, reported_by_banks=reported
+        )
     if score is not None and score > ALLOW_UP_TO and not authorization.confirmed:
-        return Decision("confirm_required", score=score, reasons=reasons)
+        return Decision(
+            "confirm_required",
+            score=score,
+            reasons=reasons,
+            reported_by_banks=reported,
+        )
     approval = approve(intent, intent.expires_at, "allow")
     return Decision("approved", score=score, reasons=reasons, approval=approval)
 

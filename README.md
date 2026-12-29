@@ -19,4 +19,4 @@ Web app: http://localhost:5173. Use `localhost`, because browsers only allow sig
 
 Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` and `DEMO_PIN` from `.env`. Paying with `DEMO_PANIC_PIN` holds the money while the screen shows it as sent. Reviewing held payments needs the `REVIEW_TOKEN`.
 
-Reset the data with `docker compose down -v`.
+Reset the data with `docker compose down -v`. If your `.env` is older than the ledger alerts, add `ALERT_KEY` from `.env.example`.

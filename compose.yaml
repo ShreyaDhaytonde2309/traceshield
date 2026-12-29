@@ -53,14 +53,20 @@ services:
       PGDATABASE: traceshield
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       NETWORK_URL: http://network:8000
+      LEDGER_URL: http://ledger:8545
+      LEDGER_DIR: /ledger
+      ALERT_KEY: ${ALERT_KEY:?set ALERT_KEY in .env}
     ports:
       - "127.0.0.1:8002:8000"
     volumes:
       - guard_private:/keys/private:ro
+      - registry:/ledger:ro
     depends_on:
       database:
         condition: service_healthy
       keys:
+        condition: service_completed_successfully
+      contract:
         condition: service_completed_successfully
   network:
     build:
@@ -73,19 +79,50 @@ services:
       PGDATABASE: traceshield
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
+      LEDGER_URL: http://ledger:8545
+      LEDGER_DIR: /ledger
+      ALERT_KEY: ${ALERT_KEY:?set ALERT_KEY in .env}
     ports:
       - "127.0.0.1:8003:8000"
     volumes:
       - guard_public:/keys/public:ro
+      - registry:/ledger:ro
     depends_on:
       database:
         condition: service_healthy
       keys:
         condition: service_completed_successfully
+      contract:
+        condition: service_completed_successfully
   ledger:
     build: ledger
     ports:
       - "127.0.0.1:8545:8545"
+    volumes:
+      - registry:/ledger
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      retries: 20
+  contract:
+    build:
+      context: services
+      args:
+        SERVICE: network
+    user: root
+    command: ["python", "-m", "common.deploy"]
+    environment:
+      LEDGER_URL: http://ledger:8545
+      LEDGER_DIR: /ledger
+    volumes:
+      - registry:/ledger
+    depends_on:
+      ledger:
+        condition: service_healthy
   web:
     build: web
     environment:
@@ -96,3 +133,4 @@ services:
 volumes:
   guard_private:
   guard_public:
+  registry:
