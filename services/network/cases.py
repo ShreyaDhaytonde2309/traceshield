@@ -92,6 +92,29 @@ def open_case(new: NewCase):
         raise HTTPException(409, "a case is already open for this transfer")
 
 
+@router.get("")
+def list_cases():
+    with connect() as db:
+        return db.execute(
+            "SELECT c.id, c.amount_paise, c.status, c.opened_at, "
+            "t.from_account, t.to_account FROM network.cases c "
+            "JOIN network.transfers t ON t.id = c.transfer_id ORDER BY c.id DESC"
+        ).fetchall()
+
+
+@router.get("/reportable")
+def list_reportable():
+    with connect() as db:
+        return db.execute(
+            "SELECT t.id, t.from_account, t.to_account, t.amount_paise, t.settled_at "
+            "FROM network.transfers t "
+            "LEFT JOIN network.cases c ON c.transfer_id = t.id "
+            "WHERE t.status = 'settled' AND c.id IS NULL AND t.to_account <> %s "
+            "ORDER BY t.settled_at DESC LIMIT 15",
+            (CASH_ACCOUNT,),
+        ).fetchall()
+
+
 @router.get("/{case_id}/trail")
 def get_trail(case_id: int):
     with connect() as db:

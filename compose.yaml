@@ -128,6 +128,7 @@ services:
     environment:
       BANK_URL: http://bank:8000
       GUARD_URL: http://guard:8000
+      NETWORK_URL: http://network:8000
     ports:
       - "127.0.0.1:5173:5173"
 volumes:
