@@ -4,6 +4,7 @@ from uuid import UUID
 
 from common.auth import require_reviewer
 from common.db import connect
+from common.events import record_event
 from common.ledger import LEDGER_ERRORS
 from fastapi import APIRouter, Depends, HTTPException
 from network.alerts import sync_alerts
@@ -89,7 +90,7 @@ def open_case(new: NewCase):
             add_tags(db, case["id"], holdings)
             return {**case, "tags": case_tags(db, case["id"])}
     except UniqueViolation:
-        raise HTTPException(409, "a case is already open for this transfer")
+        raise HTTPException(409, "a case is already open for this transfer") from None
 
 
 @router.get("")
@@ -98,7 +99,8 @@ def list_cases():
         return db.execute(
             "SELECT c.id, c.amount_paise, c.status, c.opened_at, "
             "t.from_account, t.to_account FROM network.cases c "
-            "JOIN network.transfers t ON t.id = c.transfer_id ORDER BY c.id DESC"
+            "JOIN network.transfers t ON t.id = c.transfer_id "
+            "ORDER BY c.id DESC LIMIT 100"
         ).fetchall()
 
 
@@ -164,6 +166,7 @@ def review_case(case_id: int, review: CaseReview):
             (case_id, case_id, case_id),
         ).fetchone()
         tags = case_tags(db, case_id)
+    record_event("case_decision", case=case_id, action=review.action)
     return {**case, "tags": tags, **share_alerts(case_id)}
 
 

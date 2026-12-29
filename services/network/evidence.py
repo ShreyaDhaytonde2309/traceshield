@@ -43,7 +43,9 @@ def build_evidence(case_id: int):
     try:
         transaction = Registry().anchor(bank_code, case_id, fingerprint)
     except LEDGER_ERRORS:
-        raise HTTPException(503, "shared ledger unavailable, nothing was anchored")
+        raise HTTPException(
+            503, "shared ledger unavailable, nothing was anchored"
+        ) from None
     with connect() as db:
         db.execute(
             "INSERT INTO network.evidence "
@@ -63,7 +65,7 @@ def verify_evidence(evidence: EvidenceFile):
     try:
         moment = Registry().anchored_at(fingerprint)
     except LEDGER_ERRORS:
-        raise HTTPException(503, "shared ledger unavailable")
+        raise HTTPException(503, "shared ledger unavailable") from None
     return {
         "fingerprint": fingerprint.hex(),
         "anchored": moment > 0,

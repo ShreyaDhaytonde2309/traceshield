@@ -1,13 +1,15 @@
-import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
-from common.db import connect
+from common.app import create_app
+from common.auth import require_service
+from common.db import connect, open_pool
 from common.devices import device_key
+from common.events import record_event
 from common.signing import SIGNATURE_PATTERN, Intent, device_message, verify
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
 from guard import reviews
 from guard.history import score_intent
@@ -21,22 +23,21 @@ from pydantic import BaseModel, Field
 INTENT_LIFETIME_SECONDS = 120
 OPEN_STATUSES = ("pending", "confirm_required", "approved", "panic_approved")
 
-log = logging.getLogger("uvicorn.error")
-
 
 @asynccontextmanager
 async def lifespan(app):
+    open_pool()
     seed_pins()
     yield
 
 
-app = FastAPI(title="guard", lifespan=lifespan)
+app = create_app("guard", lifespan)
 app.include_router(reviews.router)
 
 
 class IntentRequest(BaseModel):
-    from_account: str = Field(pattern=r"^\d{12}$")
-    to_account: str = Field(pattern=r"^\d{12}$")
+    from_account: str = Field(pattern=r"^[0-9]{12}$")
+    to_account: str = Field(pattern=r"^[0-9]{12}$")
     amount_paise: int = Field(strict=True, gt=0, le=10**12)
     device_id: UUID
 
@@ -48,12 +49,7 @@ class Authorization(BaseModel):
     confirmed: bool = False
 
 
-@app.get("/health")
-def health():
-    return {"service": "guard", "status": "ok"}
-
-
-@app.post("/intents", status_code=201)
+@app.post("/intents", status_code=201, dependencies=[Depends(require_service)])
 def create_intent(request: IntentRequest):
     intent = Intent(
         payment_id=uuid4(),
@@ -88,8 +84,13 @@ def authorize(authorization: Authorization):
         signature = None if decision.refused else authorization.signature
         record(db, intent.payment_id, decision, signature)
     if decision.refused:
+        record_event(
+            "payment_refused", payment=intent.payment_id, reason=decision.reason
+        )
         raise HTTPException(403, decision.reason)
     if decision.status in ("confirm_required", "held"):
+        if decision.status == "held":
+            record_event("payment_held", payment=intent.payment_id)
         body = {
             "status": decision.status,
             "payment_id": str(intent.payment_id),
@@ -99,7 +100,7 @@ def authorize(authorization: Authorization):
     outcome = "allow"
     if decision.status == "panic_approved":
         outcome = "hold"
-        log.warning("panic PIN used for payment %s", intent.payment_id)
+        record_event("panic_pin_used", payment=intent.payment_id)
     return settle(
         intent,
         authorization.signature,

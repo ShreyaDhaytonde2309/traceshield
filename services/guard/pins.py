@@ -1,8 +1,9 @@
 import os
 import re
 
-from common.db import connect
+from common.db import connect, connect_alone
 from common.demo import DEMO_CUSTOMERS
+from common.events import record_event, reference
 from common.passwords import hash_password, verify_password
 
 MAX_FAILED_ATTEMPTS = 5
@@ -25,7 +26,7 @@ def seed_pins():
 
 
 def check_pin(account_number, pin):
-    with connect() as db:
+    with connect_alone() as db:
         stored = db.execute(
             "SELECT pin_hash, panic_pin_hash, failed_attempts FROM guard.pins "
             "WHERE account_number = %s FOR UPDATE",
@@ -34,6 +35,7 @@ def check_pin(account_number, pin):
         if stored is None:
             return None, "no PIN set"
         if stored["failed_attempts"] >= MAX_FAILED_ATTEMPTS:
+            record_event("pin_locked", account_ref=reference(account_number))
             return None, "PIN locked"
         normal = verify_password(pin, stored["pin_hash"])
         panic = verify_password(pin, stored["panic_pin_hash"])

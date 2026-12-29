@@ -1,17 +1,20 @@
 import hashlib
-import hmac
-import secrets
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
+hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 
 
-def hash_password(password, salt=None):
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
-    return f"{salt.hex()}:{digest.hex()}"
+def hash_password(password):
+    return hasher.hash(password)
 
 
 def verify_password(password, stored):
-    salt = bytes.fromhex(stored.split(":")[0])
-    return hmac.compare_digest(hash_password(password, salt), stored)
+    try:
+        return hasher.verify(stored, password)
+    except (VerificationError, InvalidHashError):
+        return False
 
 
 def hash_token(token):

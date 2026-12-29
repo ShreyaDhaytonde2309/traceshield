@@ -60,6 +60,8 @@ Sign in on the Bank tab as `asha`, add `100000000002` as a payee and pay. A larg
 
 **Can the PIN or password be guessed?** The PIN locks after 5 wrong tries, and sign in allows 5 attempts a minute for each name.
 
-**What if the ledger is down?** Payments continue without the shared alert signal, and evidence cannot be anchored until it returns.
+**What if the ledger is down?** Payments ask the customer to confirm, because other banks' reports cannot be checked. Evidence cannot be anchored until it returns.
+
+**How was security tested?** An audit against the OWASP Top 10:2025, with security tests that run on every pull request. See the [audit](audit.md).
 
 **What can it not stop?** Malware that controls the customer device can request a signature for a false payment. See [security](security.md) for all known limits.

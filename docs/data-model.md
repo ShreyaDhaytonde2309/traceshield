@@ -15,7 +15,7 @@
 | network | tags | case_id, account_number, amount_paise, expires_at, status, released_at |
 | network | evidence | case_id, report, fingerprint, anchored_tx, created_at |
 
-Money is stored as integer paise. PINs and passwords are stored as salted hashes.
+Money is stored as integer paise. PINs and passwords are stored as Argon2id hashes. Indexes cover account history, device and sender lookups, held amounts and session expiry.
 
 | Record | Status values |
 |---|---|
@@ -29,8 +29,8 @@ A held tag past its expiry is shown as expired and no longer holds money.
 
 | Login | Own tables | Reads from other schemas |
 |---|---|---|
-| bank_service | Reads and adds bank customers, sessions, payees and devices | Nothing |
+| bank_service | Reads and adds bank customers, sessions, payees and devices; deletes sessions | Nothing |
 | guard_service | Reads, adds and updates intents and PINs; reads and adds decisions | Customer account numbers and device public keys |
 | network_service | Reads and updates accounts; reads, adds and updates transfers, cases and tags; adds evidence | Customer account numbers and device public keys |
 
-No service login can delete a row. Decisions can only be added, not changed.
+The only rows a service login can delete are sessions. Decisions can only be added, not changed.

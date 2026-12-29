@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { addPayee, getAccount, getPayees, getTransfers } from "./api.js";
+import { addPayee, endSession, getAccount, getPayees, getTransfers } from "./api.js";
 import { money, sentence } from "./format.js";
 import PayForm from "./PayForm.jsx";
 
@@ -33,6 +33,11 @@ export default function Account({ session, onSignOut }) {
     refresh();
   }, [refresh]);
 
+  function leave() {
+    endSession(session.token).catch(() => {});
+    onSignOut();
+  }
+
   async function savePayee(event) {
     event.preventDefault();
     setError("");
@@ -57,7 +62,7 @@ export default function Account({ session, onSignOut }) {
           <p className="amount">{money(balance)}</p>
           <p>Account {number}</p>
         </div>
-        <button className="on-dark" onClick={onSignOut}>
+        <button className="on-dark" onClick={leave}>
           Sign out
         </button>
         {held > 0 && (

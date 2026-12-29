@@ -100,6 +100,17 @@ CREATE TABLE network.evidence (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE INDEX ON bank.sessions (expires_at);
+CREATE INDEX ON guard.intents ((payload->>'device_id')) WHERE status = 'settled';
+CREATE INDEX ON guard.intents ((payload->>'from_account'));
+CREATE INDEX ON guard.intents (status)
+    WHERE status IN ('held', 'releasing', 'panic_approved', 'panic_held');
+CREATE INDEX ON guard.decisions (intent_id);
+CREATE INDEX ON network.transfers (from_account, settled_at);
+CREATE INDEX ON network.transfers (to_account, settled_at);
+CREATE INDEX ON network.transfers (settled_at) WHERE status = 'settled';
+CREATE INDEX ON network.tags (account_number);
+
 INSERT INTO network.accounts (number, bank_code, balance_paise) VALUES
     ('100000000001', 'BANK-A', 20000000),
     ('100000000002', 'BANK-A', 5000000),

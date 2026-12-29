@@ -1,9 +1,11 @@
+argon2-cffi==25.1.0
 cryptography==51.0.1
 fastapi==0.170.3
 httpx==0.29.0
+limits==5.8.0
 networkx==3.7
 numpy==2.6.0
-psycopg[binary]==3.3.11
+psycopg[binary,pool]==3.3.11
 scikit-learn==1.10.0
 uvicorn==0.58.0
 web3==8.0.0

@@ -6,9 +6,17 @@ x-service-health: &service-health
     - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
   interval: 3s
   retries: 30
+x-hardening: &hardening
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
 services:
   database:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    security_opt:
+      - no-new-privileges:true
+    networks: [data]
     environment:
       POSTGRES_USER: traceshield
       POSTGRES_DB: traceshield
@@ -29,11 +37,14 @@ services:
       args:
         SERVICE: guard
     user: root
+    network_mode: none
     command: ["python", "-m", "common.keys"]
     volumes:
       - guard_private:/keys/private
       - guard_public:/keys/public
   bank:
+    <<: *hardening
+    networks: [app, data]
     build:
       context: services
       args:
@@ -46,11 +57,14 @@ services:
       NETWORK_URL: http://network:8000
       GUARD_URL: http://guard:8000
       DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set SERVICE_TOKEN in .env}
     healthcheck: *service-health
     depends_on:
       database:
         condition: service_healthy
   guard:
+    <<: *hardening
+    networks: [app, data, chain]
     build:
       context: services
       args:
@@ -64,6 +78,7 @@ services:
       PGDATABASE: traceshield
       PGPASSWORD: ${GUARD_DB_PASSWORD:?set GUARD_DB_PASSWORD in .env}
       NETWORK_URL: http://network:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set SERVICE_TOKEN in .env}
       LEDGER_URL: http://ledger:8545
       LEDGER_DIR: /ledger
       ALERT_KEY: ${ALERT_KEY:?set ALERT_KEY in .env}
@@ -79,6 +94,8 @@ services:
       contract:
         condition: service_completed_successfully
   network:
+    <<: *hardening
+    networks: [app, data, chain]
     build:
       context: services
       args:
@@ -88,6 +105,7 @@ services:
       PGUSER: network_service
       PGDATABASE: traceshield
       PGPASSWORD: ${NETWORK_DB_PASSWORD:?set NETWORK_DB_PASSWORD in .env}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set SERVICE_TOKEN in .env}
       REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
       LEDGER_URL: http://ledger:8545
       LEDGER_DIR: /ledger
@@ -104,6 +122,8 @@ services:
       contract:
         condition: service_completed_successfully
   ledger:
+    <<: *hardening
+    networks: [chain]
     build: ledger
     volumes:
       - registry:/ledger
@@ -116,6 +136,7 @@ services:
       interval: 5s
       retries: 20
   contract:
+    networks: [chain]
     build:
       context: services
       args:
@@ -131,19 +152,19 @@ services:
       ledger:
         condition: service_healthy
   web:
+    <<: *hardening
+    networks: [app]
     build: web
-    environment:
-      BANK_URL: http://bank:8000
-      GUARD_URL: http://guard:8000
-      NETWORK_URL: http://network:8000
     ports:
       - "127.0.0.1:5173:5173"
     healthcheck:
       test:
         - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:5173/
       interval: 3s
       retries: 30
     depends_on:
@@ -153,6 +174,12 @@ services:
         condition: service_healthy
       network:
         condition: service_healthy
+networks:
+  app:
+  data:
+    internal: true
+  chain:
+    internal: true
 volumes:
   guard_private:
   guard_public:

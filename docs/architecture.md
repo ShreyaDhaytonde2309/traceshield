@@ -4,7 +4,7 @@
 
 | Component | Responsibility | Technology |
 |---|---|---|
-| web | Overview, customer screens, investigator screen and attack lab | React |
+| web | Overview, customer screens, investigator screen and attack lab | React, nginx |
 | bank | Sign in, customers, payees, devices | FastAPI |
 | guard | Signature check, PIN check, risk score, approval | FastAPI, scikit-learn |
 | network | Balances, settlement, money trail, holds, evidence | FastAPI, NetworkX |
@@ -29,7 +29,19 @@ flowchart LR
     network --> db
 ```
 
-Only the web server is published, and only on the local machine. It forwards just the paths the screens need. The services, database and ledger reach each other inside the container network.
+Only the web server is published, and only on the local machine. It serves the built app and forwards exact API paths after resolving the address, so a crafted path cannot reach anything else. It also sets security headers and limits the size and rate of requests.
+
+## Trust boundaries
+
+| Boundary | What is checked |
+|---|---|
+| Browser to web server | Exact paths, request size and rate |
+| Web server to services | Session token, reviewer token or payment signatures |
+| Internal endpoints | Service token held by the bank and guard |
+| Guard to network | Device and guard signatures |
+| Service to database | Own login with only the rights it needs |
+
+The containers use three networks. The web server reaches only the services. The database and ledger networks have no route to the internet.
 
 Two one-time containers run first: `keys` creates the guard key pair and `contract` deploys the alert registry. Each service and the web server report their health, and the web server starts after the services are healthy.
 
@@ -54,7 +66,7 @@ sequenceDiagram
 ```
 
 1. The guard checks that the details are unchanged, unexpired and correctly signed, then checks the PIN.
-2. With the normal PIN, a low score is allowed, a medium score asks the customer to confirm after a warning, and a high score is held for a reviewer.
+2. With the normal PIN, a low score is allowed, a medium score asks the customer to confirm after a warning, and a high score is held for a reviewer. If the shared ledger cannot be reached, the score is raised to at least 31, so the customer is asked to confirm.
 3. With the panic PIN, the guard orders a silent hold.
 4. The network settles or holds a payment only if both signatures match it and the order has not expired. Releasing or returning a held payment needs a new order signed by the guard.
 
@@ -72,7 +84,7 @@ The browser creates the device key pair. The private key cannot be exported and 
 
 ## Sign in and PIN limits
 
-A PIN locks after 5 wrong attempts. The count is saved on its own, so a request that fails later cannot undo it. The bank accepts 5 sign in attempts a minute for each name.
+Passwords and PINs are stored as Argon2id hashes. A PIN locks after 5 wrong attempts. The count is saved on its own, so a request that fails later cannot undo it. The bank accepts 5 sign in attempts a minute for each name. Sessions last 30 minutes, and signing out deletes them.
 
 ## Investigator screen and attack lab
 

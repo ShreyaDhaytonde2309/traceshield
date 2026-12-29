@@ -1,9 +1,13 @@
 import time
-from typing import Literal
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 from uuid import UUID
 
-from common.db import connect
+from common.app import create_app
+from common.auth import require_service
+from common.db import connect, open_pool
 from common.devices import device_key
+from common.events import record_event
 from common.signing import (
     SIGNATURE_PATTERN,
     Intent,
@@ -13,7 +17,7 @@ from common.signing import (
     resolution_message,
     verify,
 )
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, HTTPException, Path
 from network import cases, evidence
 from network.tags import held_amount, lock_money
 from psycopg.errors import UniqueViolation
@@ -21,7 +25,17 @@ from pydantic import BaseModel, Field
 
 COLUMNS = "id, from_account, to_account, amount_paise, settled_at, status"
 
-app = FastAPI(title="network")
+AccountNumber = Annotated[str, Path(pattern=r"^[0-9]{12}$")]
+SERVICE_ONLY = [Depends(require_service)]
+
+
+@asynccontextmanager
+async def lifespan(app):
+    open_pool()
+    yield
+
+
+app = create_app("network", lifespan)
 app.include_router(cases.router)
 app.include_router(evidence.router)
 
@@ -40,13 +54,8 @@ class Resolution(BaseModel):
     guard_signature: str = Field(pattern=SIGNATURE_PATTERN)
 
 
-@app.get("/health")
-def health():
-    return {"service": "network", "status": "ok"}
-
-
-@app.get("/accounts/{number}")
-def get_account(number: str):
+@app.get("/accounts/{number}", dependencies=SERVICE_ONLY)
+def get_account(number: AccountNumber):
     with connect() as db:
         account = db.execute(
             "SELECT number, bank_code, balance_paise FROM network.accounts "
@@ -59,8 +68,8 @@ def get_account(number: str):
     return {**account, "held_paise": held}
 
 
-@app.get("/accounts/{number}/transfers")
-def get_transfers(number: str):
+@app.get("/accounts/{number}/transfers", dependencies=SERVICE_ONLY)
+def get_transfers(number: AccountNumber):
     with connect() as db:
         return db.execute(
             f"SELECT {COLUMNS} FROM network.transfers "
@@ -80,7 +89,14 @@ def settle(settlement: Settlement):
             check_signatures(db, settlement)
             return apply_settlement(db, settlement)
     except UniqueViolation:
-        raise HTTPException(409, "transfer id already used")
+        raise HTTPException(409, "transfer id already used") from None
+    except HTTPException as error:
+        record_event(
+            "settlement_refused",
+            payment=settlement.intent.payment_id,
+            reason=error.detail,
+        )
+        raise
 
 
 @app.post("/transfers/{payment_id}/resolve")

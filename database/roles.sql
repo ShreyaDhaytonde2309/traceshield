@@ -12,6 +12,7 @@ GRANT USAGE ON SCHEMA network TO network_service;
 
 GRANT SELECT, INSERT ON bank.customers, bank.sessions, bank.payees, bank.devices
     TO bank_service;
+GRANT DELETE ON bank.sessions TO bank_service;
 
 GRANT SELECT (id, account_number) ON bank.customers TO guard_service, network_service;
 GRANT SELECT (id, customer_id, public_key) ON bank.devices

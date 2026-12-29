@@ -1,24 +1,15 @@
 import logging
-import os
 
-import httpx
+from common.calls import call_service
 from common.ledger import LEDGER_ERRORS, Registry
-from fastapi import HTTPException
 from guard.risk import assess
 
 log = logging.getLogger("uvicorn.error")
 
 
 def fetch_transfers(account_number):
-    try:
-        response = httpx.get(
-            f"{os.environ['NETWORK_URL']}/accounts/{account_number}/transfers",
-            timeout=10,
-        )
-        response.raise_for_status()
-    except httpx.HTTPError:
-        raise HTTPException(503, "payment network unavailable")
-    return response.json()
+    path = f"/accounts/{account_number}/transfers"
+    return call_service("NETWORK_URL", "GET", path)
 
 
 def reports_against(account_number):
@@ -26,7 +17,7 @@ def reports_against(account_number):
         return Registry().alert_count(account_number)
     except LEDGER_ERRORS:
         log.warning("shared alerts could not be checked")
-        return 0
+        return None
 
 
 def score_intent(db, intent):
@@ -62,4 +53,4 @@ def score_intent(db, intent):
         recent_count=recent["total"],
         reported_by_banks=reported_by_banks,
     )
-    return score, reasons, reported_by_banks
+    return score, reasons, reported_by_banks or 0
