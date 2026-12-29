@@ -8,7 +8,7 @@ services:
     volumes:
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "traceshield"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "traceshield"]
       interval: 5s
       retries: 10
   bank:
@@ -16,6 +16,13 @@ services:
       context: services
       args:
         SERVICE: bank
+    environment:
+      PGHOST: database
+      PGUSER: traceshield
+      PGDATABASE: traceshield
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      NETWORK_URL: http://network:8000
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
     ports:
       - "127.0.0.1:8001:8000"
     depends_on:
@@ -36,6 +43,11 @@ services:
       context: services
       args:
         SERVICE: network
+    environment:
+      PGHOST: database
+      PGUSER: traceshield
+      PGDATABASE: traceshield
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
       - "127.0.0.1:8003:8000"
     depends_on:
