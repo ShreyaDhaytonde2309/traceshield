@@ -15,7 +15,5 @@ Each step has one branch and one pull request, squash merged. Branches are never
 | Recovery | 9 | feat/sticky-money | Only the tagged amount is held |
 | Recovery | 10 | feat/shared-ledger | A second bank sees the alert |
 | Demo | 11 | feat/demo-dashboard | The full demo runs end to end |
-
-## Minimum for submission
-
-Steps 1 to 6, 8 and 9. Step 10 can be reduced to alert publishing and lookup if time is short.
+| Hardening | 12 | fix/database-logins | A service cannot change another service's data |
+| Demo | 13 | feat/interface-redesign | The demo can be followed from the screens |

@@ -23,8 +23,12 @@ export default function SignIn({ onSignedIn }) {
   }
 
   return (
-    <form className="card" onSubmit={submit}>
-      <h2>Sign in</h2>
+    <form className="card narrow" onSubmit={submit}>
+      <p className="eyebrow">Customer</p>
+      <h2>Sign in to the demo bank</h2>
+      <p className="muted">
+        Demo names are asha, ravi and meera. The password is DEMO_PASSWORD in your .env file.
+      </p>
       {error && (
         <p className="notice bad" role="alert">
           {error}

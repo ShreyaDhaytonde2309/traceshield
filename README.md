@@ -1,24 +1,76 @@
 # TraceShield
 
-Stop the theft. Trace the rest.
+**Stop the theft. Trace the rest.**
 
-A banking security prototype that checks every payment before money leaves, and traces and slows stolen funds that get through. All banks, accounts and money are simulated.
+A banking security prototype. It checks every payment before money leaves. When a fraud still gets through, it follows the money and holds only the stolen amount. All banks, accounts and money are simulated.
 
-## Documentation
+![Overview screen](docs/images/overview.jpg)
 
-See [docs](docs/).
+## What it does
 
-## Run
+| Stage | Feature | Result |
+|---|---|---|
+| Prevent | Signed payments | A changed receiver or amount is blocked |
+| Prevent | Risk engine | Unusual payments wait for the customer or a reviewer |
+| Protect | Panic PIN | Looks sent under threat, while the money is held |
+| Recover | Money trail | Shows where the stolen money is now |
+| Recover | Sticky money | Holds only the traced amount |
+| Share | Shared ledger | Other banks are warned, and evidence is fingerprinted |
+
+## How it works
+
+```mermaid
+flowchart LR
+    device[Customer device] -->|signed payment| guard[Guard]
+    guard -->|approval or hold order| network[Bank network]
+    network --> trail[Money trail and holds]
+    guard <-->|fraud alerts| ledger[Shared ledger]
+    trail --> ledger
+```
+
+The bank network moves money only when the device signature and the guard approval both match.
+
+## Run it
+
+You need Docker.
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Web app: http://localhost:5173. Use `localhost`, because browsers only allow signing there or over HTTPS.
+Open http://localhost:5173. Use `localhost`, because browsers allow signing only there or over HTTPS.
 
-Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` and `DEMO_PIN` from `.env`. Paying with `DEMO_PANIC_PIN` holds the money while the screen shows it as sent. Reviewing held payments needs the `REVIEW_TOKEN`.
+| Screen | Sign in with values from `.env` |
+|---|---|
+| Bank | Name `asha`, `ravi` or `meera`, `DEMO_PASSWORD`, then `DEMO_PIN` to pay |
+| Investigator | `REVIEW_TOKEN` |
+| Attack lab | `DEMO_PASSWORD`, `DEMO_PIN`, `DEMO_PANIC_PIN` |
 
-The app has three tabs: Bank, Investigator and Attack lab. [docs/demo.md](docs/demo.md) walks through the full demo.
+Reset the data with `docker compose down -v`. If your `.env` is older than this version, add the missing lines from `.env.example`, then reset.
 
-Reset the data with `docker compose down -v`. If your `.env` is older than this version, add the missing lines from `.env.example`, then reset the data.
+## Screens
+
+**Attack lab** attacks the running system and shows what the server answered.
+
+![Attack lab](docs/images/attack-lab.jpg)
+
+**Investigator** draws where reported money went and what is held.
+
+![Money trail](docs/images/money-trail.jpg)
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Overview](docs/overview.md) | Problem, solution and features |
+| [Architecture](docs/architecture.md) | Components, flows and diagrams |
+| [Demo](docs/demo.md) | Step by step script and likely questions |
+| [Security](docs/security.md) | Threats, controls and known limits |
+| [API](docs/api.md) | Endpoints and contract functions |
+| [Data model](docs/data-model.md) | Tables and database logins |
+| [Phases](docs/phases.md) | Build order, one branch per step |
+
+## Built with
+
+React, FastAPI, scikit-learn, NetworkX, PostgreSQL, Solidity, Hardhat and Docker.

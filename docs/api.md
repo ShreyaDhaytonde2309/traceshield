@@ -1,5 +1,7 @@
 # API
 
+Every service also answers `GET /health`.
+
 | Service | Method and path | Purpose |
 |---|---|---|
 | bank | POST /sessions | Sign in |
@@ -25,6 +27,16 @@
 | network | POST /cases/{id}/alerts | Publish the case alerts again, needs reviewer token |
 | network | POST /cases/{id}/evidence | Build and anchor the report, needs reviewer token |
 | network | POST /evidence/verify | Check a report file against the ledger, needs reviewer token |
+
+## Payment authorization answers
+
+| Status | Meaning |
+|---|---|
+| 200 | Settled. A panic payment gets the same answer |
+| 202 | Needs confirmation or held for review, with the number of banks that reported the receiver |
+| 403 | Refused, for example changed details or a wrong PIN |
+| 404 | Unknown payment |
+| 409 | Already processed |
 
 ## Ledger contract
 

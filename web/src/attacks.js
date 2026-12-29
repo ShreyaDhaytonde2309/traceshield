@@ -39,6 +39,7 @@ const banks = (count) => (count === 1 ? "1 bank has" : `${count} banks have`);
 export const ATTACKS = [
   {
     id: "tamper",
+    tag: "Tampering",
     title: "Change the receiver after signing",
     story: "Malware swaps the receiver after the customer has signed.",
     expected: "Blocked",
@@ -55,6 +56,7 @@ export const ATTACKS = [
   },
   {
     id: "replay",
+    tag: "Replay",
     title: "Send the same signed payment twice",
     story: "An attacker captures a real payment and sends it again.",
     expected: "Refused the second time",
@@ -75,6 +77,7 @@ export const ATTACKS = [
   },
   {
     id: "bypass",
+    tag: "Bypass",
     title: "Skip the guard and call the bank network",
     story: "A compromised bank service sends a payment straight to settlement.",
     expected: "Refused",
@@ -96,6 +99,7 @@ export const ATTACKS = [
   },
   {
     id: "stolen",
+    tag: "Account takeover",
     title: "Stolen password and PIN",
     story: "A thief signs in from a new device and sends ₹25,000 to a stranger.",
     expected: "Held for review",
@@ -113,6 +117,7 @@ export const ATTACKS = [
   },
   {
     id: "panic",
+    tag: "Coercion",
     title: "Forced to pay, customer enters the panic PIN",
     story: "Someone stands over the customer and demands a transfer.",
     expected: "Looks sent, receiver gets nothing",
@@ -135,6 +140,7 @@ export const ATTACKS = [
   },
   {
     id: "scam",
+    tag: "Scam",
     title: "Victim is talked into paying a scammer",
     story: "A caller persuades the customer to ignore the warning and send ₹5,000.",
     expected: "Warning, then the money moves. Report it on the Investigator screen.",
@@ -159,6 +165,7 @@ export const ATTACKS = [
   },
   {
     id: "repeat",
+    tag: "Shared alert",
     title: "Another customer pays the same scammer",
     story: "Run this after an investigator confirms the scammer's account.",
     expected: "Stopped by the shared alert",

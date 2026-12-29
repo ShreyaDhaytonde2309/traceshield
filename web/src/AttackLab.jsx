@@ -32,13 +32,34 @@ export default function AttackLab() {
     setRunning(null);
   }
 
+  const done = Object.values(results).filter((result) => !result.failed);
+  const stopped = done.filter((result) => result.stopped).length;
+
   return (
     <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">Live testing</p>
+          <h1>Attack lab</h1>
+          <p className="muted">Each button attacks the running system with real requests.</p>
+        </div>
+        <dl className="score">
+          <div>
+            <dt>Run</dt>
+            <dd>
+              {done.length} of {ATTACKS.length}
+            </dd>
+          </div>
+          <div>
+            <dt>Stopped</dt>
+            <dd>{stopped}</dd>
+          </div>
+        </dl>
+      </div>
+
       <section className="card">
-        <h2>Attack lab</h2>
-        <p className="label">
-          Each button attacks the running system with real requests. The values stay in this page.
-        </p>
+        <h2>Demo sign-in values</h2>
+        <p className="muted">Take them from your .env file. They stay in this page.</p>
         <div className="secrets">
           {FIELDS.map(([key, label]) => (
             <label key={key}>
@@ -54,14 +75,18 @@ export default function AttackLab() {
         </div>
       </section>
 
-      {ATTACKS.map((attack) => {
-        const result = results[attack.id];
-        return (
-          <section className="card attack" key={attack.id}>
-            <div>
+      <div className="attack-grid">
+        {ATTACKS.map((attack, index) => {
+          const result = results[attack.id];
+          return (
+            <section className="card attack" key={attack.id}>
+              <div className="attack-head">
+                <span className="step">{index + 1}</span>
+                <span className="eyebrow">{attack.tag}</span>
+              </div>
               <h2>{attack.title}</h2>
               <p>{attack.story}</p>
-              <p className="label">Expected: {attack.expected}</p>
+              <p className="muted">Expected: {attack.expected}</p>
               {result && (
                 <div
                   className={`notice ${result.failed ? "bad" : result.stopped ? "good" : "warn"}`}
@@ -73,13 +98,13 @@ export default function AttackLab() {
                   ))}
                 </div>
               )}
-            </div>
-            <button onClick={() => launch(attack)} disabled={!ready || running !== null}>
-              {running === attack.id ? "Running" : "Run"}
-            </button>
-          </section>
-        );
-      })}
+              <button onClick={() => launch(attack)} disabled={!ready || running !== null}>
+                {running === attack.id ? "Running" : result ? "Run again" : "Run"}
+              </button>
+            </section>
+          );
+        })}
+      </div>
     </>
   );
 }
