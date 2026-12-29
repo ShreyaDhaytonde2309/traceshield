@@ -1,0 +1,24 @@
+# API
+
+| Service | Method and path | Purpose |
+|---|---|---|
+| bank | POST /sessions | Sign in |
+| bank | POST /devices | Register a device key |
+| bank | POST /payees | Add a payee |
+| bank | POST /intents | Create a payment intent |
+| guard | POST /authorizations | Submit a signed intent and PIN |
+| guard | POST /reviews/{intent_id} | Release or reject a held payment |
+| network | POST /settlements | Settle an approved payment |
+| network | POST /cases | Open a fraud case |
+| network | GET /cases/{id}/trail | Get the money trail |
+| network | POST /cases/{id}/review | Confirm or release tags |
+| network | POST /cases/{id}/evidence | Build and anchor the report |
+
+## Ledger contract
+
+| Function | Purpose |
+|---|---|
+| publishAlert(accountHash) | Flag an account |
+| withdrawAlert(accountHash) | Remove own flag |
+| alertCount(accountHash) | Count banks that flagged it |
+| anchorEvidence(caseId, fingerprint) | Store a report fingerprint |
