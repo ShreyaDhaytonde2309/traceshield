@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 PRIVATE_KEY_FILE = Path("/keys/private/guard.key")
 PUBLIC_KEY_FILE = Path("/keys/public/guard.pub")
+SIGNATURE_PATTERN = r"^[A-Za-z0-9+/]{86}==$"
 
 
 class Intent(BaseModel):
@@ -54,7 +55,7 @@ def resolution_message(payment_id, action, valid_until):
 def verify(public_key, signature, message):
     try:
         key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key))
-        key.verify(base64.b64decode(signature), message)
+        key.verify(base64.b64decode(signature, validate=True), message)
     except (ValueError, InvalidSignature):
         return False
     return True

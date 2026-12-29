@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from common.db import connect
 from common.devices import device_key
-from common.signing import Intent, device_message, verify
+from common.signing import SIGNATURE_PATTERN, Intent, device_message, verify
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from guard import reviews
@@ -35,15 +35,15 @@ app.include_router(reviews.router)
 
 
 class IntentRequest(BaseModel):
-    from_account: str
-    to_account: str
+    from_account: str = Field(pattern=r"^\d{12}$")
+    to_account: str = Field(pattern=r"^\d{12}$")
     amount_paise: int = Field(strict=True, gt=0, le=10**12)
     device_id: UUID
 
 
 class Authorization(BaseModel):
     intent: Intent
-    signature: str = Field(max_length=200)
+    signature: str = Field(pattern=SIGNATURE_PATTERN)
     pin: str = Field(pattern=r"^\d{6}$")
     confirmed: bool = False
 
@@ -85,7 +85,8 @@ def authorize(authorization: Authorization):
             status = stored["status"].replace("panic_held", "settled")
             raise HTTPException(409, f"payment already {status}")
         decision = decide(db, authorization, stored)
-        record(db, intent.payment_id, decision, authorization.signature)
+        signature = None if decision.refused else authorization.signature
+        record(db, intent.payment_id, decision, signature)
     if decision.refused:
         raise HTTPException(403, decision.reason)
     if decision.status in ("confirm_required", "held"):
@@ -113,8 +114,9 @@ def decide(db, authorization, stored):
     status = stored["status"]
     problem = find_problem(db, authorization, stored["payload"])
     if problem:
-        return Decision("blocked", problem, refused=True)
-    pin_kind, problem = check_pin(db, intent.from_account, authorization.pin)
+        kept = status if status in ("approved", "panic_approved") else "blocked"
+        return Decision(kept, problem, refused=True)
+    pin_kind, problem = check_pin(intent.from_account, authorization.pin)
     if problem:
         return Decision(status, problem, refused=True)
     score, reasons, reported = None, None, 0

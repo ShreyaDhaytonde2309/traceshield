@@ -1,6 +1,9 @@
 FROM node:24-slim
 WORKDIR /app
-COPY package.json package-lock.json ./
+RUN chown node:node /app
+USER node
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci
-COPY . .
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+COPY --chown=node:node . .
+RUN npm run build
+CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]

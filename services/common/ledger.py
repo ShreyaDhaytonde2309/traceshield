@@ -32,6 +32,8 @@ class Registry:
     def __init__(self):
         info = json.loads((ledger_dir() / "registry.json").read_text())
         self.w3 = web3_client()
+        if not self.w3.eth.get_code(info["address"]):
+            raise Web3Exception("registry contract is not deployed")
         self.contract = self.w3.eth.contract(address=info["address"], abi=info["abi"])
         self.banks = info["banks"]
 

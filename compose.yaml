@@ -1,3 +1,11 @@
+x-service-health: &service-health
+  test:
+    - CMD
+    - python
+    - -c
+    - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+  interval: 3s
+  retries: 30
 services:
   database:
     image: postgres:17-alpine
@@ -38,8 +46,7 @@ services:
       NETWORK_URL: http://network:8000
       GUARD_URL: http://guard:8000
       DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:8001:8000"
+    healthcheck: *service-health
     depends_on:
       database:
         condition: service_healthy
@@ -60,8 +67,7 @@ services:
       LEDGER_URL: http://ledger:8545
       LEDGER_DIR: /ledger
       ALERT_KEY: ${ALERT_KEY:?set ALERT_KEY in .env}
-    ports:
-      - "127.0.0.1:8002:8000"
+    healthcheck: *service-health
     volumes:
       - guard_private:/keys/private:ro
       - registry:/ledger:ro
@@ -86,8 +92,7 @@ services:
       LEDGER_URL: http://ledger:8545
       LEDGER_DIR: /ledger
       ALERT_KEY: ${ALERT_KEY:?set ALERT_KEY in .env}
-    ports:
-      - "127.0.0.1:8003:8000"
+    healthcheck: *service-health
     volumes:
       - guard_public:/keys/public:ro
       - registry:/ledger:ro
@@ -100,8 +105,6 @@ services:
         condition: service_completed_successfully
   ledger:
     build: ledger
-    ports:
-      - "127.0.0.1:8545:8545"
     volumes:
       - registry:/ledger
     healthcheck:
@@ -135,6 +138,21 @@ services:
       NETWORK_URL: http://network:8000
     ports:
       - "127.0.0.1:5173:5173"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 3s
+      retries: 30
+    depends_on:
+      bank:
+        condition: service_healthy
+      guard:
+        condition: service_healthy
+      network:
+        condition: service_healthy
 volumes:
   guard_private:
   guard_public:

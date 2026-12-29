@@ -16,6 +16,8 @@ def follow(reported, later_transfers, amount_paise, locked=nothing_locked):
     tagged[reported["to_account"]] = amount_paise
     for transfer in later_transfers:
         source = transfer["from_account"]
+        if source == reported["from_account"]:
+            continue
         free = tagged.get(source, 0) - locked(source, transfer.get("settled_at"))
         moved = min(transfer["amount_paise"], max(free, 0))
         if moved:

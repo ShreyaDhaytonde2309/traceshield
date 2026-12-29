@@ -2,6 +2,8 @@
 
 **Stop the theft. Trace the rest.**
 
+[![ci](https://github.com/ShreyaDhaytonde2309/traceshield/actions/workflows/ci.yml/badge.svg)](https://github.com/ShreyaDhaytonde2309/traceshield/actions/workflows/ci.yml)
+
 A banking security prototype. It checks every payment before money leaves. When a fraud still gets through, it follows the money and holds only the stolen amount. All banks, accounts and money are simulated.
 
 ![Overview screen](docs/images/overview.jpg)
@@ -39,7 +41,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:5173. Use `localhost`, because browsers allow signing only there or over HTTPS.
+Open http://localhost:5173. Use `localhost`, because browsers allow signing only there or over HTTPS. Only this web app is published, and only on your own machine. [Setup and troubleshooting](docs/setup.md) lists the requirements, settings and demo accounts.
 
 | Screen | Sign in with values from `.env` |
 |---|---|
@@ -64,12 +66,25 @@ Reset the data with `docker compose down -v`. If your `.env` is older than this 
 | Document | Contents |
 |---|---|
 | [Overview](docs/overview.md) | Problem, solution and features |
+| [Setup](docs/setup.md) | Requirements, settings, demo accounts and troubleshooting |
 | [Architecture](docs/architecture.md) | Components, flows and diagrams |
 | [Demo](docs/demo.md) | Step by step script and likely questions |
 | [Security](docs/security.md) | Threats, controls and known limits |
 | [API](docs/api.md) | Endpoints and contract functions |
 | [Data model](docs/data-model.md) | Tables and database logins |
 | [Phases](docs/phases.md) | Build order, one branch per step |
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `web` | React app: overview, bank, investigator and attack lab screens |
+| `services` | Bank, guard and network services with their shared code |
+| `ledger` | Solidity alert registry and the local chain |
+| `database` | Tables, seed data and service logins |
+| `docs` | Documents and screenshots |
+
+This is a demonstration prototype. Read the [known limits](docs/security.md#known-limits) before judging what it protects against.
 
 ## Built with
 

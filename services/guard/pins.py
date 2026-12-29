@@ -24,22 +24,26 @@ def seed_pins():
             )
 
 
-def check_pin(db, account_number, pin):
-    stored = db.execute(
-        "SELECT pin_hash, panic_pin_hash, failed_attempts FROM guard.pins "
-        "WHERE account_number = %s FOR UPDATE",
-        (account_number,),
-    ).fetchone()
-    if stored is None:
-        return None, "no PIN set"
-    if stored["failed_attempts"] >= MAX_FAILED_ATTEMPTS:
-        return None, "PIN locked"
-    normal = verify_password(pin, stored["pin_hash"])
-    panic = verify_password(pin, stored["panic_pin_hash"])
-    db.execute(
-        "UPDATE guard.pins SET failed_attempts = %s WHERE account_number = %s",
-        (0 if normal or panic else stored["failed_attempts"] + 1, account_number),
-    )
+def check_pin(account_number, pin):
+    with connect() as db:
+        stored = db.execute(
+            "SELECT pin_hash, panic_pin_hash, failed_attempts FROM guard.pins "
+            "WHERE account_number = %s FOR UPDATE",
+            (account_number,),
+        ).fetchone()
+        if stored is None:
+            return None, "no PIN set"
+        if stored["failed_attempts"] >= MAX_FAILED_ATTEMPTS:
+            return None, "PIN locked"
+        normal = verify_password(pin, stored["pin_hash"])
+        panic = verify_password(pin, stored["panic_pin_hash"])
+        db.execute(
+            "UPDATE guard.pins SET failed_attempts = %s WHERE account_number = %s",
+            (
+                0 if normal or panic else stored["failed_attempts"] + 1,
+                account_number,
+            ),
+        )
     if panic:
         return "panic", None
     if normal:

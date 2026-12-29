@@ -29,7 +29,9 @@ flowchart LR
     network --> db
 ```
 
-The web server relays only the paths the screens need.
+Only the web server is published, and only on the local machine. It forwards just the paths the screens need. The services, database and ledger reach each other inside the container network.
+
+Two one-time containers run first: `keys` creates the guard key pair and `contract` deploys the alert registry. Each service and the web server report their health, and the web server starts after the services are healthy.
 
 ## Payment flow
 
@@ -54,7 +56,7 @@ sequenceDiagram
 1. The guard checks that the details are unchanged, unexpired and correctly signed, then checks the PIN.
 2. With the normal PIN, a low score is allowed, a medium score asks the customer to confirm after a warning, and a high score is held for a reviewer.
 3. With the panic PIN, the guard orders a silent hold.
-4. The network acts only if both signatures match the payment and the order has not expired.
+4. The network settles or holds a payment only if both signatures match it and the order has not expired. Releasing or returning a held payment needs a new order signed by the guard.
 
 The network is the enforcement point. A compromised bank service cannot skip the guard, because it does not hold the guard key or the device key.
 
@@ -67,6 +69,10 @@ Fields are serialized with sorted keys and no spaces, then signed with Ed25519. 
 ## Customer screen
 
 The browser creates the device key pair. The private key cannot be exported and stays in browser storage. The screen shows the sender, receiver and amount from the intent, and signs only after the customer confirms. The PIN goes to the guard and does not pass through the bank service.
+
+## Sign in and PIN limits
+
+A PIN locks after 5 wrong attempts. The count is saved on its own, so a request that fails later cannot undo it. The bank accepts 5 sign in attempts a minute for each name.
 
 ## Investigator screen and attack lab
 
@@ -94,7 +100,7 @@ The score is capped at 100. The model is trained at start on synthetic data. A f
 
 ## Panic hold
 
-The network takes the money out of the sender account and gives it to nobody. The sender sees the same success message, balance and history as for a normal payment. The receiver sees nothing. The payment appears first in the review queue, and a reviewer releases it to the receiver or returns it to the sender. Held payments do not count as payment history for the risk score.
+The network takes the money out of the sender account and gives it to nobody. The sender sees the same success message, balance and history as for a normal payment. The receiver sees nothing. The payment appears first in the review queue, and a reviewer releases it to the receiver or returns it to the sender. Held payments do not count as payment history for the risk score. If the sender does not have the money, nothing is reserved and the alert stays in the queue, also when the same payment is sent again with changes.
 
 ## Fraud case
 
@@ -109,7 +115,7 @@ flowchart LR
 
 ## Money trail
 
-An investigator opens a case for one settled transfer and an amount. The network follows later settled transfers in time order. Each outflow carries the reported money first, up to what the account still holds of it. The result lists where the money is now, how much left as cash, how much came back to the victim and each hop. Transfers to account `000000000000` stand for cash withdrawals.
+An investigator opens a case for one settled transfer and an amount. The network follows later settled transfers in time order. Each outflow carries the reported money first, up to what the account still holds of it. The result lists where the money is now, how much left as cash, how much came back to the victim and each hop. Money that comes back to the victim stays there and is not followed further. Transfers to account `000000000000` stand for cash withdrawals.
 
 ## Sticky money
 
@@ -128,7 +134,7 @@ An alert is published when a reviewer confirms a tag, and the bank that holds th
 
 ## Evidence file
 
-A reviewer builds a report of a case with the reported transfer, the trail and the tags. The report stays in the bank database, and only its SHA-256 fingerprint goes on the ledger. A report file can be checked later, and any change to it makes the check fail.
+A reviewer builds a report of a case with the reported transfer, the trail and the tags. The report stays in the network tables of the database, and only its SHA-256 fingerprint goes on the ledger. A report file can be checked later, and any change to it makes the check fail.
 
 ## Database logins
 
