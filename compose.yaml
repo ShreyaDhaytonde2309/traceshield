@@ -11,6 +11,16 @@ services:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "traceshield"]
       interval: 5s
       retries: 10
+  keys:
+    build:
+      context: services
+      args:
+        SERVICE: guard
+    user: root
+    command: ["python", "-m", "common.keys"]
+    volumes:
+      - guard_private:/keys/private
+      - guard_public:/keys/public
   bank:
     build:
       context: services
@@ -22,6 +32,7 @@ services:
       PGDATABASE: traceshield
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       NETWORK_URL: http://network:8000
+      GUARD_URL: http://guard:8000
       DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
     ports:
       - "127.0.0.1:8001:8000"
@@ -33,11 +44,21 @@ services:
       context: services
       args:
         SERVICE: guard
+    environment:
+      PGHOST: database
+      PGUSER: traceshield
+      PGDATABASE: traceshield
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      NETWORK_URL: http://network:8000
     ports:
       - "127.0.0.1:8002:8000"
+    volumes:
+      - guard_private:/keys/private:ro
     depends_on:
       database:
         condition: service_healthy
+      keys:
+        condition: service_completed_successfully
   network:
     build:
       context: services
@@ -50,9 +71,13 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
       - "127.0.0.1:8003:8000"
+    volumes:
+      - guard_public:/keys/public:ro
     depends_on:
       database:
         condition: service_healthy
+      keys:
+        condition: service_completed_successfully
   ledger:
     build: ledger
     ports:
@@ -61,3 +86,6 @@ services:
     build: web
     ports:
       - "127.0.0.1:5173:5173"
+volumes:
+  guard_private:
+  guard_public:

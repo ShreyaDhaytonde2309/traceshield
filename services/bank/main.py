@@ -2,7 +2,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from bank.security import hash_password, hash_token, verify_password
@@ -32,10 +32,14 @@ class Payee(BaseModel):
     account_number: str = Field(pattern=r"^\d{12}$")
 
 
-class Transfer(BaseModel):
-    id: UUID
+class Device(BaseModel):
+    public_key: str = Field(pattern=r"^[A-Za-z0-9+/]{43}=$")
+
+
+class Payment(BaseModel):
     to_account: str = Field(pattern=r"^\d{12}$")
     amount_paise: int = Field(strict=True, gt=0, le=10**12)
+    device_id: UUID
 
 
 def current_customer(authorization: Annotated[str, Header()] = ""):
@@ -55,16 +59,20 @@ def current_customer(authorization: Annotated[str, Header()] = ""):
 Customer = Annotated[dict, Depends(current_customer)]
 
 
-def call_network(method, path, **options):
+def call_service(variable, method, path, **options):
     try:
         response = httpx.request(
-            method, os.environ["NETWORK_URL"] + path, timeout=10, **options
+            method, os.environ[variable] + path, timeout=10, **options
         )
     except httpx.HTTPError:
-        raise HTTPException(503, "payment network unavailable")
+        raise HTTPException(503, "service unavailable")
     if response.is_error:
         raise HTTPException(response.status_code, response.json()["detail"])
     return response.json()
+
+
+def call_network(method, path):
+    return call_service("NETWORK_URL", method, path)
 
 
 @app.get("/health")
@@ -125,22 +133,31 @@ def list_transfers(customer: Customer):
     return call_network("GET", f"/accounts/{customer['account_number']}/transfers")
 
 
-@app.post("/transfers")
-def make_transfer(transfer: Transfer, customer: Customer):
+@app.post("/devices", status_code=201)
+def register_device(device: Device, customer: Customer):
+    with connect() as db:
+        return db.execute(
+            "INSERT INTO bank.devices (id, customer_id, public_key) "
+            "VALUES (%s, %s, %s) RETURNING id, registered_at",
+            (uuid4(), customer["id"], device.public_key),
+        ).fetchone()
+
+
+@app.post("/intents", status_code=201)
+def create_intent(payment: Payment, customer: Customer):
     with connect() as db:
         payee = db.execute(
             "SELECT 1 FROM bank.payees WHERE customer_id = %s AND account_number = %s",
-            (customer["id"], transfer.to_account),
+            (customer["id"], payment.to_account),
         ).fetchone()
     if payee is None:
         raise HTTPException(422, "add the payee first")
-    return call_network(
+    return call_service(
+        "GUARD_URL",
         "POST",
-        "/settlements",
+        "/intents",
         json={
-            "id": str(transfer.id),
             "from_account": customer["account_number"],
-            "to_account": transfer.to_account,
-            "amount_paise": transfer.amount_paise,
+            **payment.model_dump(mode="json"),
         },
     )

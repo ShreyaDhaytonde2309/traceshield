@@ -8,7 +8,7 @@
 | bank | payees | id, customer_id, account_number, added_at |
 | guard | pins | customer_id, pin_hash, panic_pin_hash |
 | guard | intents | id, payload, nonce, expires_at, status |
-| guard | decisions | intent_id, score, reasons, outcome, signature |
+| guard | decisions | intent_id, outcome, reason, signature, decided_at |
 | network | accounts | number, bank_code, balance_paise |
 | network | transfers | id, from_account, to_account, amount_paise, settled_at |
 | network | cases | id, transfer_id, amount_paise, status, opened_at |

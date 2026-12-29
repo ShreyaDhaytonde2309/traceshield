@@ -17,6 +17,7 @@
 - Malware that controls the customer device can request a signature for a false payment.
 - An attacker who can replace a registered device key can sign payments.
 - A stolen guard key removes the guard check.
+- All services share one database login, so a compromised service can edit other schemas. Separate logins are needed before the enforcement claim holds against a compromised bank service.
 - Cash withdrawn before tagging cannot be slowed.
 - The risk model is trained on synthetic data only.
 - Shared hashes are only as private as the shared key.

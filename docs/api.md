@@ -5,12 +5,12 @@
 | bank | POST /sessions | Sign in |
 | bank | GET /account | Own balance |
 | bank | GET /payees | List payees |
-| bank | POST /transfers | Pay a saved payee, replaced by intents in step 4 |
 | bank | GET /transfers | Own transfer history |
 | bank | POST /devices | Register a device key |
 | bank | POST /payees | Add a payee |
 | bank | POST /intents | Create a payment intent |
-| guard | POST /authorizations | Submit a signed intent and PIN |
+| guard | POST /intents | Issue an intent, called by bank |
+| guard | POST /authorizations | Submit a signed intent, PIN added in step 7 |
 | guard | POST /reviews/{intent_id} | Release or reject a held payment |
 | network | GET /accounts/{number} | Account and balance |
 | network | GET /accounts/{number}/transfers | Account history |

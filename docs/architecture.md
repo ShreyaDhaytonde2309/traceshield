@@ -24,7 +24,7 @@ flowchart LR
 
 ## Payment flow
 
-1. The bank creates a payment intent with a one-time value and an expiry time.
+1. The bank asks the guard for a payment intent with a one-time value and an expiry time.
 2. The customer device signs the intent.
 3. The customer enters a PIN.
 4. The guard verifies the signature, expiry and PIN, then scores the risk.
@@ -38,7 +38,7 @@ The network is the enforcement point. A compromised bank service cannot skip the
 
 `payment_id`, `from_account`, `to_account`, `amount_paise`, `currency`, `nonce`, `expires_at`, `device_id`
 
-Fields are serialized with sorted keys and no spaces, then signed with Ed25519. Amounts are integers.
+Fields are serialized with sorted keys and no spaces, then signed with Ed25519. Amounts and expiry times are integers. Keys and signatures travel as base64. The guard key pair is generated at first start and kept in container volumes.
 
 ## Risk policy
 

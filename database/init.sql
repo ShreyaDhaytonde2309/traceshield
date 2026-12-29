@@ -23,6 +23,30 @@ CREATE TABLE bank.payees (
     UNIQUE (customer_id, account_number)
 );
 
+CREATE TABLE bank.devices (
+    id uuid PRIMARY KEY,
+    customer_id integer NOT NULL REFERENCES bank.customers,
+    public_key text NOT NULL,
+    registered_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE guard.intents (
+    id uuid PRIMARY KEY,
+    payload jsonb NOT NULL,
+    nonce text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    status text NOT NULL
+);
+
+CREATE TABLE guard.decisions (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    intent_id uuid NOT NULL REFERENCES guard.intents,
+    outcome text NOT NULL,
+    reason text,
+    signature text,
+    decided_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE network.accounts (
     number text PRIMARY KEY,
     bank_code text NOT NULL,
