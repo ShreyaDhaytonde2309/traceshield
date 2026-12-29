@@ -1,6 +1,8 @@
 import os
 import secrets
+import time
 from contextlib import asynccontextmanager
+from threading import Lock
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -22,10 +24,14 @@ async def lifespan(app):
 app = FastAPI(title="bank", lifespan=lifespan)
 
 UNKNOWN_USER_HASH = hash_password(secrets.token_hex(16))
+MAX_SIGN_IN_ATTEMPTS = 5
+SIGN_IN_WINDOW_SECONDS = 60
+sign_in_attempts = {}
+sign_in_lock = Lock()
 
 
 class Credentials(BaseModel):
-    name: str = Field(max_length=50)
+    name: str = Field(pattern=r"^[A-Za-z0-9]{1,50}$")
     password: str = Field(max_length=100)
 
 
@@ -81,8 +87,26 @@ def health():
     return {"service": "bank", "status": "ok"}
 
 
+def count_sign_in(name):
+    now = time.monotonic()
+    with sign_in_lock:
+        for other, (_, since) in list(sign_in_attempts.items()):
+            if now - since >= SIGN_IN_WINDOW_SECONDS:
+                del sign_in_attempts[other]
+        attempts, since = sign_in_attempts.get(name, (0, now))
+        if attempts >= MAX_SIGN_IN_ATTEMPTS:
+            raise HTTPException(429, "too many attempts, try again in a minute")
+        sign_in_attempts[name] = (attempts + 1, since)
+
+
+def clear_sign_in(name):
+    with sign_in_lock:
+        sign_in_attempts.pop(name, None)
+
+
 @app.post("/sessions", status_code=201)
 def sign_in(credentials: Credentials):
+    count_sign_in(credentials.name)
     with connect() as db:
         customer = db.execute(
             "SELECT id, password_hash FROM bank.customers WHERE name = %s",
@@ -97,6 +121,7 @@ def sign_in(credentials: Credentials):
             "VALUES (%s, %s, now() + interval '30 minutes')",
             (hash_token(token), customer["id"]),
         )
+    clear_sign_in(credentials.name)
     return {"token": token}
 
 

@@ -58,6 +58,8 @@ Sign in on the Bank tab as `asha`, add `100000000002` as a payee and pay. A larg
 
 **Can an innocent person lose access to money?** Only the traced amount is held. A reviewer can release it, and an unconfirmed hold expires after 24 hours.
 
+**Can the PIN or password be guessed?** The PIN locks after 5 wrong tries, and sign in allows 5 attempts a minute for each name.
+
 **What if the ledger is down?** Payments continue without the shared alert signal, and evidence cannot be anchored until it returns.
 
 **What can it not stop?** Malware that controls the customer device can request a signature for a false payment. See [security](security.md) for all known limits.

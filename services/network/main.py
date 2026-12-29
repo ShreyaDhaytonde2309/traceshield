@@ -5,6 +5,7 @@ from uuid import UUID
 from common.db import connect
 from common.devices import device_key
 from common.signing import (
+    SIGNATURE_PATTERN,
     Intent,
     approval_message,
     device_message,
@@ -29,14 +30,14 @@ class Settlement(BaseModel):
     intent: Intent
     outcome: Literal["allow", "hold"]
     valid_until: int = Field(strict=True)
-    device_signature: str = Field(max_length=200)
-    guard_signature: str = Field(max_length=200)
+    device_signature: str = Field(pattern=SIGNATURE_PATTERN)
+    guard_signature: str = Field(pattern=SIGNATURE_PATTERN)
 
 
 class Resolution(BaseModel):
     action: Literal["release", "reverse"]
     valid_until: int = Field(strict=True)
-    guard_signature: str = Field(max_length=200)
+    guard_signature: str = Field(pattern=SIGNATURE_PATTERN)
 
 
 @app.get("/health")

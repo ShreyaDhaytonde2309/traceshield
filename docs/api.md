@@ -1,10 +1,10 @@
 # API
 
-Every service also answers `GET /health`.
+Only the web app is published, on port 5173. The browser reaches the bank under `/api/bank/`, the guard under `/api/authorizations` and `/api/reviews`, and the network under `/api/cases`, `/api/evidence/verify` and `/api/settlements`. All other endpoints are reachable only between the services. Every service also answers `GET /health`.
 
 | Service | Method and path | Purpose |
 |---|---|---|
-| bank | POST /sessions | Sign in |
+| bank | POST /sessions | Sign in, 5 attempts a minute for each name |
 | bank | GET /account | Own balance |
 | bank | GET /payees | List payees |
 | bank | GET /transfers | Own transfer history |
@@ -36,7 +36,9 @@ Every service also answers `GET /health`.
 | 202 | Needs confirmation or held for review, with the number of banks that reported the receiver |
 | 403 | Refused, for example changed details or a wrong PIN |
 | 404 | Unknown payment |
-| 409 | Already processed |
+| 409 | Already processed, not enough money, or part of the balance held for review |
+| 422 | Badly formed request |
+| 503 | The payment network is unavailable |
 
 ## Ledger contract
 

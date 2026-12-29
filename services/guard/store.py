@@ -31,7 +31,8 @@ def set_status(db, payment_id, status):
 
 def record(db, payment_id, decision, device_signature):
     db.execute(
-        "UPDATE guard.intents SET status = %s, device_signature = %s WHERE id = %s",
+        "UPDATE guard.intents SET status = %s, "
+        "device_signature = COALESCE(%s, device_signature) WHERE id = %s",
         (decision.status, device_signature, payment_id),
     )
     db.execute(

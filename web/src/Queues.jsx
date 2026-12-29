@@ -44,6 +44,7 @@ export default function Queues({ held, reportable, busy, onReview, onReport }) {
 
       <section className="card">
         <h2>Report a transfer as fraud</h2>
+        {reportable.length === 0 && <p className="label">No transfer is left to report.</p>}
         <ul className="queue">
           {reportable.map((transfer) => (
             <li key={transfer.id}>
