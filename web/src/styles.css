@@ -1,0 +1,171 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #17202a;
+  background: #f2f4f7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+header h1 {
+  margin: 0;
+  color: #0b5d4b;
+}
+
+header p {
+  margin: 0.25rem 0 1.5rem;
+  color: #5b6675;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+}
+
+.card {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid #dde2e8;
+  border-radius: 12px;
+}
+
+.balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.balance p {
+  margin: 0;
+}
+
+.balance .amount {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.label,
+small {
+  color: #5b6675;
+  font-size: 0.875rem;
+}
+
+small {
+  display: block;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #c4ccd6;
+  border-radius: 8px;
+}
+
+button {
+  padding: 0.6rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #0b5d4b;
+  border: 1px solid #0b5d4b;
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.quiet {
+  color: #0b5d4b;
+  background: #fff;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #7bc4b2;
+  outline-offset: 1px;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+}
+
+.good {
+  color: #14532d;
+  background: #e3f4ea;
+}
+
+.warn {
+  color: #7a4a05;
+  background: #fdf0d5;
+}
+
+.bad {
+  color: #8a1c1c;
+  background: #fbe5e5;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+}
+
+dt {
+  color: #5b6675;
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+ul {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #edf0f3;
+}

@@ -40,6 +40,10 @@ The network is the enforcement point. A compromised bank service cannot skip the
 
 Fields are serialized with sorted keys and no spaces, then signed with Ed25519. Amounts and expiry times are integers. Keys and signatures travel as base64. The guard key pair is generated at first start and kept in container volumes.
 
+## Customer screen
+
+The browser creates the device key pair. The private key cannot be exported and stays in browser storage. The screen shows the sender, receiver and amount from the intent, and signs only after the customer confirms. The web server passes bank requests to the bank and only the authorization request to the guard, so the PIN does not pass through the bank service.
+
 ## Risk policy
 
 | Score | Decision |

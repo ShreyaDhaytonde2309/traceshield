@@ -15,7 +15,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Web app: http://localhost:5173
+Web app: http://localhost:5173. Use `localhost`, because browsers only allow signing there or over HTTPS.
 
 Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` and `DEMO_PIN` from `.env`. Reviewing held payments needs the `REVIEW_TOKEN`.
 
