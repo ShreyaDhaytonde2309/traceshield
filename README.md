@@ -16,3 +16,7 @@ docker compose up --build
 ```
 
 Web app: http://localhost:5173
+
+Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` from `.env`.
+
+Reset the data with `docker compose down -v`.

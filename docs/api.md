@@ -3,11 +3,17 @@
 | Service | Method and path | Purpose |
 |---|---|---|
 | bank | POST /sessions | Sign in |
+| bank | GET /account | Own balance |
+| bank | GET /payees | List payees |
+| bank | POST /transfers | Pay a saved payee, replaced by intents in step 4 |
+| bank | GET /transfers | Own transfer history |
 | bank | POST /devices | Register a device key |
 | bank | POST /payees | Add a payee |
 | bank | POST /intents | Create a payment intent |
 | guard | POST /authorizations | Submit a signed intent and PIN |
 | guard | POST /reviews/{intent_id} | Release or reject a held payment |
+| network | GET /accounts/{number} | Account and balance |
+| network | GET /accounts/{number}/transfers | Account history |
 | network | POST /settlements | Settle an approved payment |
 | network | POST /cases | Open a fraud case |
 | network | GET /cases/{id}/trail | Get the money trail |

@@ -1,2 +1,4 @@
 fastapi==0.170.3
+httpx==0.29.0
+psycopg[binary]==3.3.11
 uvicorn==0.58.0

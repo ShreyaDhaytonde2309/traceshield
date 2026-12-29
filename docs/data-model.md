@@ -2,7 +2,8 @@
 
 | Schema | Table | Main fields |
 |---|---|---|
-| bank | customers | id, name, password_hash |
+| bank | customers | id, name, password_hash, account_number |
+| bank | sessions | token_hash, customer_id, expires_at |
 | bank | devices | id, customer_id, public_key, registered_at |
 | bank | payees | id, customer_id, account_number, added_at |
 | guard | pins | customer_id, pin_hash, panic_pin_hash |
