@@ -9,7 +9,7 @@
 | guard | Signature check, risk score, PIN check, approval | FastAPI, scikit-learn |
 | network | Balances, settlement, money trail, holds, evidence | FastAPI, NetworkX |
 | ledger | Shared alerts and evidence fingerprints | Solidity, Hardhat |
-| database | One server, one schema per service | PostgreSQL |
+| database | One server, one schema and one login per service | PostgreSQL |
 
 ## Diagram
 
@@ -33,6 +33,8 @@ flowchart LR
 7. The network acts only if both the device and guard signatures match the payment and the order has not expired.
 
 The network is the enforcement point. A compromised bank service cannot skip the guard, because it does not hold the guard key or the device key.
+
+Each service signs in to the database with its own login and password. The bank login cannot reach the guard or network schemas, so a compromised bank service cannot read PIN hashes, edit balances or mark a payment as approved.
 
 ## Signed fields
 

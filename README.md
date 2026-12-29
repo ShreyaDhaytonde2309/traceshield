@@ -21,4 +21,4 @@ Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` and `DEMO_PI
 
 The app has three tabs: Bank, Investigator and Attack lab. [docs/demo.md](docs/demo.md) walks through the full demo.
 
-Reset the data with `docker compose down -v`. If your `.env` is older than the ledger alerts, add `ALERT_KEY` from `.env.example`.
+Reset the data with `docker compose down -v`. If your `.env` is older than this version, add the missing lines from `.env.example`, then reset the data.
