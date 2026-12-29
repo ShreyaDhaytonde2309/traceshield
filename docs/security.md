@@ -1,0 +1,28 @@
+# Security
+
+## Threats and controls
+
+| Threat | Control |
+|---|---|
+| Changed amount or receiver | Device signature over exact fields |
+| Replayed payment | One-time value and expiry |
+| Bank service compromised | Network requires device and guard signatures |
+| Stolen password | New device and behaviour raise risk, PIN required |
+| Customer under threat | Panic PIN returns the normal screen and holds the money |
+| False accusation | Only the tagged amount is held, tags expire, review is required |
+| Altered evidence | Fingerprint anchored on the ledger |
+
+## Known limits
+
+- Malware that controls the customer device can request a signature for a false payment.
+- An attacker who can replace a registered device key can sign payments.
+- A stolen guard key removes the guard check.
+- Cash withdrawn before tagging cannot be slowed.
+- The risk model is trained on synthetic data only.
+- Shared hashes are only as private as the shared key.
+
+## Rules
+
+- Never commit keys or secrets.
+- Never log PINs or private keys.
+- Use synthetic data only.
