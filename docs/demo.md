@@ -28,3 +28,21 @@ Opening the case also holds the traced amounts. To keep or lift a hold, send `co
 ```bash
 curl -X POST http://localhost:8003/cases/1/review -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d '{"action":"release","account_number":"100000000002"}'
 ```
+
+## Alert and evidence
+
+Confirm the hold on `200000000003` to publish an alert. Then sign in to the web app as `meera`, add `200000000003` as a payee and send money. The screen says that a bank reported the account.
+
+```bash
+curl -X POST http://localhost:8003/cases/1/review -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d '{"action":"confirm","account_number":"200000000003"}'
+```
+
+Build the evidence file and check it. Change any value in the file and check again to see it fail.
+
+```bash
+curl -X POST http://localhost:8003/cases/1/evidence -H "authorization: Bearer $REVIEW_TOKEN" -o /tmp/evidence.json
+```
+
+```bash
+curl -X POST http://localhost:8003/evidence/verify -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d @/tmp/evidence.json
+```

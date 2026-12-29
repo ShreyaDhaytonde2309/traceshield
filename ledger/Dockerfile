@@ -3,4 +3,5 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-CMD ["npx", "hardhat", "node", "--hostname", "0.0.0.0"]
+RUN npx hardhat build
+CMD ["sh", "-c", "cp artifacts/contracts/AlertRegistry.sol/AlertRegistry.json /ledger/ && exec npx hardhat node --hostname 0.0.0.0"]

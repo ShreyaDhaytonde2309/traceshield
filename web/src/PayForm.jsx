@@ -3,6 +3,12 @@ import { authorize, createIntent } from "./api.js";
 import { forgetDevice, getDevice, signIntent } from "./device.js";
 import { money, sentence, toPaise } from "./format.js";
 
+function fraudWarning(banks) {
+  if (!banks) return "";
+  const who = banks === 1 ? "1 bank has" : `${banks} banks have`;
+  return `${who} reported this account for fraud.`;
+}
+
 export default function PayForm({ session, account, payees, onPaid, onSignOut }) {
   const [receiver, setReceiver] = useState("");
   const [amount, setAmount] = useState("");
@@ -88,9 +94,14 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
     }
     const { status, data } = response;
     if (status === 202 && data.status === "confirm_required") {
-      setPayment((current) => ({ ...current, pending: request }));
+      setPayment((current) => ({
+        ...current,
+        pending: request,
+        warning: fraudWarning(data.reported_by_banks),
+      }));
     } else if (status === 202) {
-      finish("warn", "Payment held for review. No money has moved.");
+      const warning = fraudWarning(data.reported_by_banks);
+      finish("warn", `Payment held for review. No money has moved. ${warning}`);
     } else {
       finish("good", `Sent ${money(data.amount_paise)} to ${data.to_account}`);
       setReceiver("");
@@ -178,6 +189,7 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
 
       {payment?.pending && (
         <>
+          {payment.warning && <p className="notice bad">{payment.warning}</p>}
           <p className="notice warn">
             This payment of {money(payment.intent.amount_paise)} to {payment.intent.to_account} looks
             unusual. Is anyone on a call or in a message telling you to make it? If someone is

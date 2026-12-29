@@ -20,7 +20,7 @@ jobs:
       - run: ruff check services
       - run: ruff format --check services
       - working-directory: services
-        run: python -c "import bank.main, common.keys, guard.main, network.main"
+        run: python -c "import bank.main, common.deploy, common.keys, guard.main, network.main"
 
   web:
     runs-on: ubuntu-latest

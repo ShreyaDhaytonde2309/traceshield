@@ -1,9 +1,12 @@
+import logging
 from typing import Literal
 from uuid import UUID
 
 from common.auth import require_reviewer
 from common.db import connect
+from common.ledger import LEDGER_ERRORS
 from fastapi import APIRouter, Depends, HTTPException
+from network.alerts import sync_alerts
 from network.tags import (
     ACTIVE,
     add_tags,
@@ -19,6 +22,8 @@ router = APIRouter(prefix="/cases", dependencies=[Depends(require_reviewer)])
 
 TRANSFER_COLUMNS = "id, from_account, to_account, amount_paise, settled_at, status"
 CASE_COLUMNS = "id, transfer_id, amount_paise, status, opened_at"
+
+log = logging.getLogger("uvicorn.error")
 
 
 class NewCase(BaseModel):
@@ -135,4 +140,20 @@ def review_case(case_id: int, review: CaseReview):
             f"WHERE id = %s RETURNING {CASE_COLUMNS}",
             (case_id, case_id, case_id),
         ).fetchone()
-        return {**case, "tags": case_tags(db, case_id)}
+        tags = case_tags(db, case_id)
+    return {**case, "tags": tags, **share_alerts(case_id)}
+
+
+def share_alerts(case_id):
+    try:
+        return {"ledger": "updated", "flagged_accounts": sync_alerts(case_id)}
+    except LEDGER_ERRORS:
+        log.warning("shared alerts were not updated for case %s", case_id)
+        return {"ledger": "unavailable", "flagged_accounts": None}
+
+
+@router.post("/{case_id}/alerts")
+def republish_alerts(case_id: int):
+    with connect() as db:
+        find_case(db, case_id)
+    return share_alerts(case_id)

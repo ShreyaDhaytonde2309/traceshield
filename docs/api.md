@@ -20,7 +20,9 @@
 | network | POST /cases | Open a fraud case, needs reviewer token |
 | network | GET /cases/{id}/trail | Get the money trail, needs reviewer token |
 | network | POST /cases/{id}/review | Confirm or release tags, needs reviewer token |
-| network | POST /cases/{id}/evidence | Build and anchor the report |
+| network | POST /cases/{id}/alerts | Publish the case alerts again, needs reviewer token |
+| network | POST /cases/{id}/evidence | Build and anchor the report, needs reviewer token |
+| network | POST /evidence/verify | Check a report file against the ledger, needs reviewer token |
 
 ## Ledger contract
 
@@ -30,3 +32,5 @@
 | withdrawAlert(accountHash) | Remove own flag |
 | alertCount(accountHash) | Count banks that flagged it |
 | anchorEvidence(caseId, fingerprint) | Store a report fingerprint |
+| flagged(accountHash, bank) | Check one bank's flag |
+| anchoredAt(fingerprint) | Read when a fingerprint was stored |

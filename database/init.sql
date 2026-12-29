@@ -92,6 +92,14 @@ CREATE TABLE network.tags (
     PRIMARY KEY (case_id, account_number)
 );
 
+CREATE TABLE network.evidence (
+    case_id integer NOT NULL REFERENCES network.cases,
+    report jsonb NOT NULL,
+    fingerprint text PRIMARY KEY,
+    anchored_tx text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
 INSERT INTO network.accounts (number, bank_code, balance_paise) VALUES
     ('100000000001', 'BANK-A', 20000000),
     ('100000000002', 'BANK-A', 5000000),

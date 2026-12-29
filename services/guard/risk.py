@@ -21,11 +21,14 @@ def train_model():
 MODEL = train_model()
 
 
-def assess(amount_paise, past_amounts, new_device, new_payee, recent_count):
+def assess(
+    amount_paise, past_amounts, new_device, new_payee, recent_count, reported_by_banks
+):
     typical = median(past_amounts) if past_amounts else DEFAULT_TYPICAL_PAISE
     ratio = amount_paise / typical
     unusual = MODEL.predict([[math.log(ratio), recent_count]])[0] == -1
     signals = [
+        (reported_by_banks > 0, 45 * reported_by_banks, "receiver reported for fraud"),
         (new_device, 25, "new device"),
         (new_payee, 20, "new payee"),
         (ratio >= 5, 25, "amount far above usual"),
