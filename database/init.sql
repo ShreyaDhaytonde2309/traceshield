@@ -68,17 +68,40 @@ CREATE TABLE network.transfers (
     from_account text NOT NULL REFERENCES network.accounts,
     to_account text NOT NULL REFERENCES network.accounts,
     amount_paise bigint NOT NULL CHECK (amount_paise > 0),
-    settled_at timestamptz NOT NULL DEFAULT now(),
+    settled_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     status text NOT NULL DEFAULT 'settled'
         CHECK (status IN ('settled', 'held', 'reversed'))
+);
+
+CREATE TABLE network.cases (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    transfer_id uuid NOT NULL UNIQUE REFERENCES network.transfers,
+    amount_paise bigint NOT NULL CHECK (amount_paise > 0),
+    status text NOT NULL DEFAULT 'open',
+    opened_at timestamptz NOT NULL DEFAULT now()
 );
 
 INSERT INTO network.accounts (number, bank_code, balance_paise) VALUES
     ('100000000001', 'BANK-A', 20000000),
     ('100000000002', 'BANK-A', 5000000),
-    ('200000000001', 'BANK-B', 1000000);
+    ('200000000001', 'BANK-B', 1000000),
+    ('100000000003', 'BANK-A', 2000000),
+    ('200000000002', 'BANK-B', 1500000),
+    ('200000000003', 'BANK-B', 3000000),
+    ('200000000004', 'BANK-B', 2300000),
+    ('000000000000', 'CASH', 2000000);
 
 INSERT INTO network.transfers (id, from_account, to_account, amount_paise, settled_at)
 SELECT gen_random_uuid(), '100000000001', '100000000002', amount, now() - age * interval '1 day'
 FROM (VALUES (200000, 30), (350000, 24), (400000, 17), (500000, 10), (800000, 3))
     AS history (amount, age);
+
+INSERT INTO network.transfers (id, from_account, to_account, amount_paise, settled_at)
+SELECT id, from_account, to_account, amount, now() - minutes * interval '1 minute'
+FROM (VALUES
+    ('00000000-0000-4000-8000-000000000001'::uuid, '100000000003', '200000000002', 8000000, 60),
+    ('00000000-0000-4000-8000-000000000002', '200000000002', '200000000003', 4500000, 50),
+    ('00000000-0000-4000-8000-000000000003', '200000000002', '200000000004', 3000000, 48),
+    ('00000000-0000-4000-8000-000000000004', '200000000003', '000000000000', 2000000, 40),
+    ('00000000-0000-4000-8000-000000000005', '200000000004', '100000000002', 1200000, 30)
+) AS theft (id, from_account, to_account, amount, minutes);

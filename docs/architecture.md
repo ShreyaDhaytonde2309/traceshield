@@ -67,6 +67,10 @@ The network takes the money out of the sender account and gives it to nobody. Th
 
 The score is capped at 100. The model is trained at start on synthetic data. A failed signature, expired intent or reused one-time value blocks the payment whatever the score is. Thresholds and points are demonstration values.
 
+## Money trail
+
+An investigator opens a case for one settled transfer and an amount. The network follows later settled transfers in time order. Each outflow carries the reported money first, up to what the account still holds of it. The result lists where the money is now, sorted by amount, how much left as cash, how much came back to the victim and each hop. Transfers to account `000000000000` stand for cash withdrawals.
+
 ## Sticky money
 
 When a case opens, the reported amount is tagged.

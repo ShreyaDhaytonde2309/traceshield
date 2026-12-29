@@ -72,6 +72,7 @@ services:
       PGUSER: traceshield
       PGDATABASE: traceshield
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
     ports:
       - "127.0.0.1:8003:8000"
     volumes:
