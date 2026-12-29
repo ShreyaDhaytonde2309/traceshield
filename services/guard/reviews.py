@@ -1,23 +1,15 @@
-import hmac
-import os
 import time
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import UUID
 
+from common.auth import require_reviewer
 from common.db import connect
 from common.devices import device_key
 from common.signing import Intent
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from guard.settlement import APPROVAL_LIFETIME_SECONDS, approve, resolve, settle
 from guard.store import Decision, lock_intent, record, set_status
 from pydantic import BaseModel
-
-
-def require_reviewer(authorization: Annotated[str, Header()] = ""):
-    expected = "Bearer " + os.environ["REVIEW_TOKEN"]
-    if not hmac.compare_digest(authorization.encode(), expected.encode()):
-        raise HTTPException(401, "reviewer token required")
-
 
 router = APIRouter(prefix="/reviews", dependencies=[Depends(require_reviewer)])
 

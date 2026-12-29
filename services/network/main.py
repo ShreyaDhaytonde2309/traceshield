@@ -13,12 +13,14 @@ from common.signing import (
     verify,
 )
 from fastapi import FastAPI, HTTPException
+from network import cases
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 COLUMNS = "id, from_account, to_account, amount_paise, settled_at, status"
 
 app = FastAPI(title="network")
+app.include_router(cases.router)
 
 
 class Settlement(BaseModel):
@@ -172,6 +174,7 @@ def apply_resolution(db, payment_id, action):
     owner = "to_account" if action == "release" else "from_account"
     change_balance(db, transfer[owner], transfer["amount_paise"])
     return db.execute(
-        f"UPDATE network.transfers SET status = %s WHERE id = %s RETURNING {COLUMNS}",
+        "UPDATE network.transfers SET status = %s, settled_at = clock_timestamp() "
+        f"WHERE id = %s RETURNING {COLUMNS}",
         (target, payment_id),
     ).fetchone()

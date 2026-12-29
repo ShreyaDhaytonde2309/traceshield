@@ -1,6 +1,7 @@
 cryptography==51.0.1
 fastapi==0.170.3
 httpx==0.29.0
+networkx==3.7
 numpy==2.6.0
 psycopg[binary]==3.3.11
 scikit-learn==1.10.0
