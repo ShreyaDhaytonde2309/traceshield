@@ -10,6 +10,7 @@ class Decision:
     score: int | None = None
     reasons: list | None = None
     approval: str | None = None
+    refused: bool = False
 
 
 def lock_intent(db, payment_id):

@@ -1,4 +1,5 @@
 import os
+import re
 
 from common.db import connect
 from common.demo import DEMO_CUSTOMERS
@@ -9,28 +10,38 @@ MAX_FAILED_ATTEMPTS = 5
 
 def seed_pins():
     pin = os.environ["DEMO_PIN"]
+    panic_pin = os.environ["DEMO_PANIC_PIN"]
+    if not all(re.fullmatch(r"\d{6}", value) for value in (pin, panic_pin)):
+        raise RuntimeError("demo PINs must be 6 digits")
+    if pin == panic_pin:
+        raise RuntimeError("DEMO_PIN and DEMO_PANIC_PIN must differ")
     with connect() as db:
         for _, account_number in DEMO_CUSTOMERS:
             db.execute(
-                "INSERT INTO guard.pins (account_number, pin_hash) "
-                "VALUES (%s, %s) ON CONFLICT (account_number) DO NOTHING",
-                (account_number, hash_password(pin)),
+                "INSERT INTO guard.pins (account_number, pin_hash, panic_pin_hash) "
+                "VALUES (%s, %s, %s) ON CONFLICT (account_number) DO NOTHING",
+                (account_number, hash_password(pin), hash_password(panic_pin)),
             )
 
 
 def check_pin(db, account_number, pin):
     stored = db.execute(
-        "SELECT pin_hash, failed_attempts FROM guard.pins "
+        "SELECT pin_hash, panic_pin_hash, failed_attempts FROM guard.pins "
         "WHERE account_number = %s FOR UPDATE",
         (account_number,),
     ).fetchone()
     if stored is None:
-        return "no PIN set"
+        return None, "no PIN set"
     if stored["failed_attempts"] >= MAX_FAILED_ATTEMPTS:
-        return "PIN locked"
-    correct = verify_password(pin, stored["pin_hash"])
+        return None, "PIN locked"
+    normal = verify_password(pin, stored["pin_hash"])
+    panic = verify_password(pin, stored["panic_pin_hash"])
     db.execute(
         "UPDATE guard.pins SET failed_attempts = %s WHERE account_number = %s",
-        (0 if correct else stored["failed_attempts"] + 1, account_number),
+        (0 if normal or panic else stored["failed_attempts"] + 1, account_number),
     )
-    return None if correct else "wrong PIN"
+    if panic:
+        return "panic", None
+    if normal:
+        return "normal", None
+    return None, "wrong PIN"

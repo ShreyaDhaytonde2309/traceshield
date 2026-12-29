@@ -26,6 +26,7 @@ def score_intent(db, intent):
         transfer
         for transfer in fetch_transfers(intent.from_account)
         if transfer["from_account"] == intent.from_account
+        and transfer["status"] == "settled"
     ]
     known_device = db.execute(
         "SELECT 1 FROM guard.intents "
@@ -36,7 +37,7 @@ def score_intent(db, intent):
         "SELECT count(DISTINCT d.intent_id) AS total FROM guard.decisions d "
         "JOIN guard.intents i ON i.id = d.intent_id "
         "WHERE i.payload->>'from_account' = %s "
-        "AND d.outcome IN ('approved', 'releasing') "
+        "AND d.outcome IN ('approved', 'releasing', 'panic_approved') "
         "AND d.decided_at > now() - interval '10 minutes'",
         (intent.from_account,),
     ).fetchone()

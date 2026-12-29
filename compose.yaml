@@ -46,6 +46,7 @@ services:
         SERVICE: guard
     environment:
       DEMO_PIN: ${DEMO_PIN:?set DEMO_PIN in .env}
+      DEMO_PANIC_PIN: ${DEMO_PANIC_PIN:?set DEMO_PANIC_PIN in .env}
       REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
       PGHOST: database
       PGUSER: traceshield

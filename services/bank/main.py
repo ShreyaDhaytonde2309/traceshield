@@ -8,6 +8,7 @@ import httpx
 from bank.seed import seed_customers
 from common.db import connect
 from common.passwords import hash_password, hash_token, verify_password
+from common.transfers import public_view
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -130,7 +131,8 @@ def add_payee(payee: Payee, customer: Customer):
 
 @app.get("/transfers")
 def list_transfers(customer: Customer):
-    return call_network("GET", f"/accounts/{customer['account_number']}/transfers")
+    transfers = call_network("GET", f"/accounts/{customer['account_number']}/transfers")
+    return [public_view(transfer) for transfer in transfers]
 
 
 @app.post("/devices", status_code=201)
