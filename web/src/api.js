@@ -28,6 +28,7 @@ const read = (path, options) => request(path, options).then((result) => result.d
 const send = (path, token, body) => read(path, { method: "POST", token, body });
 
 export const signIn = (name, password) => send("/api/bank/sessions", null, { name, password });
+export const endSession = (token) => read("/api/bank/sessions", { method: "DELETE", token });
 export const getAccount = (token) => read("/api/bank/account", { token });
 export const getPayees = (token) => read("/api/bank/payees", { token });
 export const getTransfers = (token) => read("/api/bank/transfers", { token });

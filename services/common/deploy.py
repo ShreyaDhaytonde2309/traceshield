@@ -13,7 +13,7 @@ def main():
     if deployed and w3.eth.get_code(deployed["address"]):
         return
     admin, *others = w3.eth.accounts
-    banks = dict(zip(BANK_CODES, others))
+    banks = dict(zip(BANK_CODES, others, strict=False))
     contract = w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
     sent = contract.constructor(list(banks.values())).transact({"from": admin})
     address = w3.eth.wait_for_transaction_receipt(sent)["contractAddress"]

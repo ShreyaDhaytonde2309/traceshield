@@ -87,6 +87,10 @@ Open http://localhost:5173. Use `localhost`, because browsers allow signing only
 
 Reset the data with `docker compose down -v`. If your `.env` is older than this version, add the missing lines from `.env.example`, then reset.
 
+## Security testing
+
+Security and flow tests run against the containers on every pull request, with dependency audits and a secret scan. The [audit](docs/audit.md) lists what was found, fixed and left open. [Setup](docs/setup.md#checks) shows how to run the tests.
+
 ## Screens
 
 **Attack lab** attacks the running system and shows what the server answered.
@@ -106,6 +110,7 @@ Reset the data with `docker compose down -v`. If your `.env` is older than this 
 | [Architecture](docs/architecture.md) | Components, flows and diagrams |
 | [Demo](docs/demo.md) | Step by step script and likely questions |
 | [Security](docs/security.md) | Threats, controls and known limits |
+| [Audit](docs/audit.md) | OWASP Top 10 findings, fixes and performance |
 | [API](docs/api.md) | Endpoints and contract functions |
 | [Data model](docs/data-model.md) | Tables and database logins |
 | [Phases](docs/phases.md) | Build order, one branch per step |
@@ -118,10 +123,11 @@ Reset the data with `docker compose down -v`. If your `.env` is older than this 
 | `services` | Bank, guard and network services with their shared code |
 | `ledger` | Solidity alert registry and the local chain |
 | `database` | Tables, seed data and service logins |
+| `tests` | Security and flow tests |
 | `docs` | Documents and screenshots |
 
 This is a demonstration prototype. Read the [known limits](docs/security.md#known-limits) before judging what it protects against.
 
 ## Built with
 
-React, FastAPI, scikit-learn, NetworkX, PostgreSQL, Solidity, Hardhat and Docker.
+React, nginx, FastAPI, scikit-learn, NetworkX, PostgreSQL, Solidity, Hardhat and Docker.

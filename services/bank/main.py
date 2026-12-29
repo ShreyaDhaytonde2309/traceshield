@@ -1,33 +1,34 @@
-import os
 import secrets
-import time
 from contextlib import asynccontextmanager
-from threading import Lock
 from typing import Annotated
 from uuid import UUID, uuid4
 
-import httpx
 from bank.seed import seed_customers
-from common.db import connect
+from common.app import create_app
+from common.calls import call_service
+from common.db import connect, open_pool
+from common.events import record_event, reference
 from common.passwords import hash_password, hash_token, verify_password
 from common.transfers import public_view
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, Header, HTTPException
+from limits import parse
+from limits.storage import MemoryStorage
+from limits.strategies import FixedWindowRateLimiter
 from pydantic import BaseModel, Field
 
 
 @asynccontextmanager
 async def lifespan(app):
+    open_pool()
     seed_customers()
     yield
 
 
-app = FastAPI(title="bank", lifespan=lifespan)
+app = create_app("bank", lifespan)
 
 UNKNOWN_USER_HASH = hash_password(secrets.token_hex(16))
-MAX_SIGN_IN_ATTEMPTS = 5
-SIGN_IN_WINDOW_SECONDS = 60
-sign_in_attempts = {}
-sign_in_lock = Lock()
+SIGN_IN_LIMIT = parse("5/minute")
+sign_ins = FixedWindowRateLimiter(MemoryStorage())
 
 
 class Credentials(BaseModel):
@@ -36,7 +37,7 @@ class Credentials(BaseModel):
 
 
 class Payee(BaseModel):
-    account_number: str = Field(pattern=r"^\d{12}$")
+    account_number: str = Field(pattern=r"^[0-9]{12}$")
 
 
 class Device(BaseModel):
@@ -44,19 +45,25 @@ class Device(BaseModel):
 
 
 class Payment(BaseModel):
-    to_account: str = Field(pattern=r"^\d{12}$")
+    to_account: str = Field(pattern=r"^[0-9]{12}$")
     amount_paise: int = Field(strict=True, gt=0, le=10**12)
     device_id: UUID
 
 
-def current_customer(authorization: Annotated[str, Header()] = ""):
-    token = authorization.removeprefix("Bearer ")
+def bearer_hash(authorization: Annotated[str, Header()] = ""):
+    return hash_token(authorization.removeprefix("Bearer "))
+
+
+Token = Annotated[str, Depends(bearer_hash)]
+
+
+def current_customer(token_hash: Token):
     with connect() as db:
         customer = db.execute(
             "SELECT c.id, c.name, c.account_number FROM bank.sessions s "
             "JOIN bank.customers c ON c.id = s.customer_id "
             "WHERE s.token_hash = %s AND s.expires_at > now()",
-            (hash_token(token),),
+            (token_hash,),
         ).fetchone()
     if customer is None:
         raise HTTPException(401, "not signed in")
@@ -66,47 +73,16 @@ def current_customer(authorization: Annotated[str, Header()] = ""):
 Customer = Annotated[dict, Depends(current_customer)]
 
 
-def call_service(variable, method, path, **options):
-    try:
-        response = httpx.request(
-            method, os.environ[variable] + path, timeout=10, **options
-        )
-    except httpx.HTTPError:
-        raise HTTPException(503, "service unavailable")
-    if response.is_error:
-        raise HTTPException(response.status_code, response.json()["detail"])
-    return response.json()
-
-
 def call_network(method, path):
     return call_service("NETWORK_URL", method, path)
 
 
-@app.get("/health")
-def health():
-    return {"service": "bank", "status": "ok"}
-
-
-def count_sign_in(name):
-    now = time.monotonic()
-    with sign_in_lock:
-        for other, (_, since) in list(sign_in_attempts.items()):
-            if now - since >= SIGN_IN_WINDOW_SECONDS:
-                del sign_in_attempts[other]
-        attempts, since = sign_in_attempts.get(name, (0, now))
-        if attempts >= MAX_SIGN_IN_ATTEMPTS:
-            raise HTTPException(429, "too many attempts, try again in a minute")
-        sign_in_attempts[name] = (attempts + 1, since)
-
-
-def clear_sign_in(name):
-    with sign_in_lock:
-        sign_in_attempts.pop(name, None)
-
-
 @app.post("/sessions", status_code=201)
 def sign_in(credentials: Credentials):
-    count_sign_in(credentials.name)
+    name_ref = reference(credentials.name)
+    if not sign_ins.hit(SIGN_IN_LIMIT, credentials.name):
+        record_event("sign_in_limited", name_ref=name_ref)
+        raise HTTPException(429, "too many attempts, try again in a minute")
     with connect() as db:
         customer = db.execute(
             "SELECT id, password_hash FROM bank.customers WHERE name = %s",
@@ -114,15 +90,23 @@ def sign_in(credentials: Credentials):
         ).fetchone()
         stored = customer["password_hash"] if customer else UNKNOWN_USER_HASH
         if not verify_password(credentials.password, stored) or not customer:
+            record_event("sign_in_refused", name_ref=name_ref)
             raise HTTPException(401, "wrong name or password")
         token = secrets.token_urlsafe(32)
+        db.execute("DELETE FROM bank.sessions WHERE expires_at <= now()")
         db.execute(
             "INSERT INTO bank.sessions (token_hash, customer_id, expires_at) "
             "VALUES (%s, %s, now() + interval '30 minutes')",
             (hash_token(token), customer["id"]),
         )
-    clear_sign_in(credentials.name)
+    sign_ins.clear(SIGN_IN_LIMIT, credentials.name)
     return {"token": token}
+
+
+@app.delete("/sessions", status_code=204, dependencies=[Depends(current_customer)])
+def sign_out(token_hash: Token):
+    with connect() as db:
+        db.execute("DELETE FROM bank.sessions WHERE token_hash = %s", (token_hash,))
 
 
 @app.get("/account")

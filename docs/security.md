@@ -15,6 +15,15 @@
 | Altered evidence | Fingerprint anchored on the ledger |
 | PIN or password guessing | The PIN locks after 5 wrong attempts, and sign in allows 5 attempts a minute |
 | Attack from the venue network | Only the web app is published, on the local machine |
+| Crafted address reaching internal endpoints | Paths are resolved before matching, and internal endpoints need a service token |
+| Request flood or oversized body | Rate and size limits at the web server |
+| Copied database | Passwords and PINs are Argon2id hashes, session tokens are SHA-256 hashes |
+| Token used after sign out | Signing out deletes the session |
+| Injected script | Content security policy and escaped output |
+
+## Security events
+
+Services log refused sign ins, refused and held payments, PIN locks, panic PIN use, refused tokens, rejected input and reviewer decisions as `security_event` lines, without account numbers, PINs or passwords. The [audit](audit.md) lists what was checked.
 
 ## Known limits
 
@@ -27,6 +36,8 @@
 - The web server relays the PIN to the guard.
 - The PIN locks after 5 wrong attempts and has no reset.
 - The sign in limit is kept in memory for each name. It clears on restart, and anyone can delay a named customer's sign in for a minute.
+- Signing in needs only a password, and a signed in session can register a new device.
+- A six digit PIN can be guessed offline by anyone who copies the database.
 
 ### Holds and tracing
 
@@ -43,9 +54,8 @@
 ### Ledger
 
 - The ledger is a single local development chain held in memory. Restarting it erases all alerts and fingerprints. `docker compose up -d` deploys the contract again and alerts can be published again through the API, but fingerprints of earlier evidence files cannot be restored.
-- Hardhat depends on a version of the zod library with a published memory exhaustion advisory. The ledger is for development only and is not published.
 - The ledger node signs for any caller that can reach it, so bank identity is not proven. A real deployment needs a permissioned network with a key for each bank.
-- If the ledger cannot be reached, payments continue without the shared alert signal.
+- If the ledger cannot be reached, payments ask for confirmation, and reports from other banks are not seen.
 - Shared hashes are only as private as the shared key.
 
 ### Demo setup
@@ -53,7 +63,10 @@
 - A stolen guard key removes the guard check.
 - The database administrator account can change any record, and all schemas sit on one server.
 - Reviewers share one token.
-- The services trust each other inside the container network. Balances and history on the network service need no token there.
+- The bank and guard share one service token, so a compromised bank service can read any account on the network service.
+- Connections are plain HTTP on one machine. A deployment needs HTTPS.
+- The values in `.env.example` are public. Use long random values anywhere others can reach the app.
+- Security events stay in container logs. Nothing protects them from an administrator or raises an alert.
 - The web app forwards settlement requests to the network so that the attack lab can show a bypass being refused. Both signatures are still required.
 - The customer screen, investigator screen and attack lab are one web app. A real deployment serves them separately and does not ship the attack lab.
 - The risk model is trained on synthetic data only.
@@ -61,5 +74,5 @@
 ## Rules
 
 - Never commit keys or secrets.
-- Never log PINs or private keys.
+- Never log PINs, private keys or account numbers.
 - Use synthetic data only.

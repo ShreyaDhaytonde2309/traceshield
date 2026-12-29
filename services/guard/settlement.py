@@ -1,11 +1,9 @@
-import os
 import time
 
-import httpx
+from common.calls import call_service
 from common.db import connect
 from common.signing import approval_message, guard_sign, resolution_message
 from common.transfers import public_view
-from fastapi import HTTPException
 from guard.store import set_status
 
 APPROVAL_LIFETIME_SECONDS = 120
@@ -16,15 +14,7 @@ def approve(intent, valid_until, outcome):
 
 
 def post_to_network(path, payload):
-    try:
-        response = httpx.post(
-            os.environ["NETWORK_URL"] + path, json=payload, timeout=10
-        )
-    except httpx.HTTPError:
-        raise HTTPException(503, "payment network unavailable")
-    if response.is_error:
-        raise HTTPException(response.status_code, response.json()["detail"])
-    return response.json()
+    return call_service("NETWORK_URL", "POST", path, json=payload)
 
 
 def settle(intent, device_signature, approval, valid_until, outcome):

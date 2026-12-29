@@ -5,6 +5,7 @@ from uuid import UUID
 from common.auth import require_reviewer
 from common.db import connect
 from common.devices import device_key
+from common.events import record_event
 from common.signing import Intent
 from fastapi import APIRouter, Depends, HTTPException
 from guard.settlement import APPROVAL_LIFETIME_SECONDS, approve, resolve, settle
@@ -28,12 +29,14 @@ def list_held_payments():
             "WHERE intent_id = i.id AND outcome IN ('held', 'panic_approved') "
             "ORDER BY id LIMIT 1) d ON true "
             "WHERE i.status IN ('held', 'releasing', 'panic_approved', 'panic_held') "
-            "ORDER BY i.status IN ('panic_approved', 'panic_held') DESC, d.decided_at"
+            "ORDER BY i.status IN ('panic_approved', 'panic_held') DESC, d.decided_at "
+            "LIMIT 100"
         ).fetchall()
 
 
 @router.post("/{payment_id}")
 def review_payment(payment_id: UUID, review: Review):
+    record_event("review_decision", payment=payment_id, action=review.action)
     allowed = ["held", "panic_held"]
     allowed.append("releasing" if review.action == "release" else "panic_approved")
     with connect() as db:

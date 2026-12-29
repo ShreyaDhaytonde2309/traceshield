@@ -18,3 +18,4 @@ Each step has one branch and one pull request, squash merged. Branches are never
 | Hardening | 12 | fix/database-logins | A service cannot change another service's data |
 | Demo | 13 | feat/interface-redesign | The demo can be followed from the screens |
 | Hardening | 14 | fix/submission-review | Review findings are fixed and checked |
+| Hardening | 15 | fix/owasp-audit | Audit findings are fixed and covered by tests |

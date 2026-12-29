@@ -19,8 +19,8 @@ class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     payment_id: UUID
-    from_account: str = Field(pattern=r"^\d{12}$")
-    to_account: str = Field(pattern=r"^\d{12}$")
+    from_account: str = Field(pattern=r"^[0-9]{12}$")
+    to_account: str = Field(pattern=r"^[0-9]{12}$")
     amount_paise: int = Field(strict=True, gt=0, le=10**12)
     currency: str = Field(pattern=r"^INR$")
     nonce: str = Field(min_length=16, max_length=64)

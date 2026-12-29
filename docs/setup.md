@@ -30,6 +30,7 @@ All settings are in `.env`. The values in `.env.example` are for a local demo on
 | DEMO_PIN | Payment PIN, 6 digits |
 | DEMO_PANIC_PIN | Panic PIN, 6 digits, different from the payment PIN |
 | REVIEW_TOKEN | Investigator screen |
+| SERVICE_TOKEN | Calls between services to internal endpoints |
 | ALERT_KEY | Shared key for hashing account numbers on the ledger |
 
 Passwords and PINs are stored when the data is first created. After changing them, reset the data.
@@ -68,6 +69,8 @@ Run both before every rehearsal. Attacks and reviews change balances, reports an
 | "open this page on localhost or over HTTPS to sign payments" | Use `localhost`, not an IP address |
 | "PIN locked" | The PIN was wrong 5 times. Reset the data |
 | "too many attempts, try again in a minute" | Wait one minute, then sign in with the right password |
+| "too many requests, try again shortly" | Wait a few seconds |
+| Sign in fails after updating the project | The stored data is from an older version. Reset the data |
 | Attack results differ from the demo script | Reset the data and run them in order |
 | "shared ledger unavailable" after restarting the ledger | Run `docker compose up -d` again. Earlier alerts and fingerprints are gone |
 
@@ -79,11 +82,33 @@ docker compose logs guard
 
 ## Checks
 
-The same checks run on every pull request.
+The same checks run on every pull request. The tests need Python 3.12, read `.env` and need fresh data. They change balances and lock the PIN of `kiran`, so reset the data afterwards.
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r tests/requirements.lock
+```
+
+```bash
+docker compose down -v
+```
+
+```bash
+docker compose up -d --build --wait
+```
+
+```bash
+.venv/bin/pytest tests
+```
 
 | Check | Command |
 |---|---|
-| Python style | `ruff check services` and `ruff format --check services` |
-| Web build | `npm ci && npm run build` in `web` |
-| Contract build | `npm ci && npm run build` in `ledger` |
-| Containers | `docker compose up -d --build --wait`, then requests to each service through the web app |
+| Python style and security rules | `ruff check services tests` and `ruff format --check services tests` |
+| Python audit | `pip-audit -r services/requirements.lock --require-hashes --disable-pip` |
+| Web build and audit | `npm ci && npm run build && npm audit` in `web` |
+| Contract build and audit | `npm ci && npm run build && npm audit` in `ledger` |
+| Secret scan | gitleaks over the full history |
+| Security and flow tests | `pytest tests` against the running containers |
