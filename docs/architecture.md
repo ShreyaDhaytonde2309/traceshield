@@ -26,11 +26,11 @@ flowchart LR
 
 1. The bank asks the guard for a payment intent with a one-time value and an expiry time.
 2. The customer device signs the intent.
-3. The customer enters a PIN.
-4. The guard verifies the signature, expiry and PIN, then scores the risk.
-5. The guard allows, asks for more verification, holds or blocks.
-6. For an allowed payment the guard signs the decision.
-7. The network settles only if both the device and guard signatures match the payment.
+3. The guard checks that the details are unchanged, unexpired and correctly signed.
+4. The guard scores the risk.
+5. A low score is allowed. A medium score needs the PIN. A high score is held for a reviewer.
+6. For an allowed or released payment the guard signs an approval with a time limit.
+7. The network settles only if both the device and guard signatures match the payment and the approval has not expired.
 
 The network is the enforcement point. A compromised bank service cannot skip the guard, because it does not hold the guard key or the device key.
 
@@ -45,10 +45,19 @@ Fields are serialized with sorted keys and no spaces, then signed with Ed25519. 
 | Score | Decision |
 |---|---|
 | 0 to 30 | Allow |
-| 31 to 70 | Verify again |
+| 31 to 70 | Ask for the PIN |
 | 71 to 100 | Hold for review |
 
-A failed signature, expired intent or reused one-time value blocks the payment whatever the score is. Thresholds are demonstration values.
+| Signal | Points |
+|---|---|
+| Device has no earlier settled payment | 25 |
+| Receiver never paid before | 20 |
+| Amount 5 times the usual or more | 25 |
+| Amount 3 to 5 times the usual | 15 |
+| 3 or more approvals in 10 minutes | 25 |
+| Isolation Forest finds an unusual pattern | 15 |
+
+The score is capped at 100. The model is trained at start on synthetic data. A failed signature, expired intent or reused one-time value blocks the payment whatever the score is. Thresholds and points are demonstration values.
 
 ## Sticky money
 

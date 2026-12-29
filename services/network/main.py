@@ -18,6 +18,7 @@ app = FastAPI(title="network")
 
 class Settlement(BaseModel):
     intent: Intent
+    valid_until: int = Field(strict=True)
     device_signature: str = Field(max_length=200)
     guard_signature: str = Field(max_length=200)
 
@@ -66,15 +67,17 @@ def settle(settlement: Settlement):
 
 def check_signatures(db, settlement):
     intent = settlement.intent
-    if intent.expires_at < time.time():
-        raise HTTPException(403, "payment expired")
+    if settlement.valid_until < time.time():
+        raise HTTPException(403, "approval expired")
     key = device_key(db, intent.device_id, intent.from_account)
     if key is None or not verify(
         key, settlement.device_signature, device_message(intent)
     ):
         raise HTTPException(403, "invalid device signature")
     if not verify(
-        guard_public_key(), settlement.guard_signature, approval_message(intent)
+        guard_public_key(),
+        settlement.guard_signature,
+        approval_message(intent, settlement.valid_until),
     ):
         raise HTTPException(403, "invalid guard signature")
 

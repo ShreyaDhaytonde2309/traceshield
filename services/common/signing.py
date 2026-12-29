@@ -35,8 +35,14 @@ def device_message(intent):
     return canonical(intent.model_dump(mode="json"))
 
 
-def approval_message(intent):
-    return canonical({"intent": intent.model_dump(mode="json"), "outcome": "allow"})
+def approval_message(intent, valid_until):
+    return canonical(
+        {
+            "intent": intent.model_dump(mode="json"),
+            "outcome": "allow",
+            "valid_until": valid_until,
+        }
+    )
 
 
 def verify(public_key, signature, message):

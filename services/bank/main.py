@@ -5,9 +5,9 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import httpx
-from bank.security import hash_password, hash_token, verify_password
 from bank.seed import seed_customers
 from common.db import connect
+from common.passwords import hash_password, hash_token, verify_password
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 

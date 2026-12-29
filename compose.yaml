@@ -45,6 +45,8 @@ services:
       args:
         SERVICE: guard
     environment:
+      DEMO_PIN: ${DEMO_PIN:?set DEMO_PIN in .env}
+      REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
       PGHOST: database
       PGUSER: traceshield
       PGDATABASE: traceshield
