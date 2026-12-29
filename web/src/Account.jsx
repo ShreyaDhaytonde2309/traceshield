@@ -51,79 +51,84 @@ export default function Account({ session, onSignOut }) {
 
   return (
     <>
-      <section className="card balance">
+      <section className="balance-card">
         <div>
-          <p className="label">Signed in as {session.name}</p>
+          <p>Signed in as {session.name}</p>
           <p className="amount">{money(balance)}</p>
-          <p className="label">Account {number}</p>
-          {held > 0 && (
-            <p className="notice warn held">
-              {money(held)} is held for review. You can use {money(balance - held)}.
-            </p>
-          )}
+          <p>Account {number}</p>
         </div>
-        <button className="quiet" onClick={onSignOut}>
+        <button className="on-dark" onClick={onSignOut}>
           Sign out
         </button>
-      </section>
-
-      <PayForm
-        session={session}
-        account={data.account}
-        payees={data.payees}
-        onPaid={refresh}
-        onSignOut={onSignOut}
-      />
-
-      <section className="card">
-        <h2>Payees</h2>
-        {error && (
-          <p className="notice bad" role="alert">
-            {error}
+        {held > 0 && (
+          <p className="notice warn held">
+            {money(held)} is held for review. You can use {money(balance - held)}.
           </p>
         )}
-        <ul>
-          {data.payees.map((payee) => (
-            <li key={payee.account_number}>{payee.account_number}</li>
-          ))}
-        </ul>
-        <form onSubmit={savePayee}>
-          <label>
-            New payee account number
-            <input
-              value={newPayee}
-              onChange={(event) => setNewPayee(event.target.value)}
-              inputMode="numeric"
-              pattern="\d{12}"
-              maxLength={12}
-              title="12 digits"
-              required
-            />
-          </label>
-          <button className="quiet">Add payee</button>
-        </form>
       </section>
 
-      <section className="card">
-        <h2>Recent transfers</h2>
-        <ul>
-          {data.transfers.map((transfer) => {
-            const sent = transfer.from_account === number;
-            return (
-              <li key={transfer.id}>
-                <span>
-                  {sent ? `To ${transfer.to_account}` : `From ${transfer.from_account}`}
-                  <small>{new Date(transfer.settled_at).toLocaleString("en-IN")}</small>
-                </span>
-                <strong>
-                  {sent ? "-" : "+"}
-                  {money(transfer.amount_paise)}
-                </strong>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <div className="split">
+        <PayForm
+          session={session}
+          account={data.account}
+          payees={data.payees}
+          onPaid={refresh}
+          onSignOut={onSignOut}
+        />
+
+        <div>
+          <section className="card">
+            <h2>Payees</h2>
+            {error && (
+              <p className="notice bad" role="alert">
+                {error}
+              </p>
+            )}
+            {data.payees.length === 0 && <p className="muted">No payee added yet.</p>}
+            <ul>
+              {data.payees.map((payee) => (
+                <li key={payee.account_number}>{payee.account_number}</li>
+              ))}
+            </ul>
+            <form onSubmit={savePayee}>
+              <label>
+                New payee account number
+                <input
+                  value={newPayee}
+                  onChange={(event) => setNewPayee(event.target.value)}
+                  inputMode="numeric"
+                  pattern="\d{12}"
+                  maxLength={12}
+                  title="12 digits"
+                  required
+                />
+              </label>
+              <button className="quiet">Add payee</button>
+            </form>
+          </section>
+
+          <section className="card">
+            <h2>Recent transfers</h2>
+            <ul className="history">
+              {data.transfers.map((transfer) => {
+                const sent = transfer.from_account === number;
+                return (
+                  <li key={transfer.id}>
+                    <span>
+                      {sent ? `To ${transfer.to_account}` : `From ${transfer.from_account}`}
+                      <small>{new Date(transfer.settled_at).toLocaleString("en-IN")}</small>
+                    </span>
+                    <strong className={sent ? "out" : "in"}>
+                      {sent ? "-" : "+"}
+                      {money(transfer.amount_paise)}
+                    </strong>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      </div>
     </>
   );
 }

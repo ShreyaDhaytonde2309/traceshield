@@ -10,9 +10,9 @@ const HOLD_LABELS = {
   expired: "Expired",
 };
 
-function Stat({ label, paise }) {
+function Stat({ label, paise, tone }) {
   return (
-    <div className="card stat">
+    <div className={`card stat ${tone}`}>
       <p className="label">{label}</p>
       <p className="value">{money(paise)}</p>
     </div>
@@ -144,10 +144,10 @@ export default function CaseView({ token, trail, busy, onDecide }) {
   return (
     <>
       <div className="stats">
-        <Stat label="Reported stolen" paise={trail.amount_paise} />
-        <Stat label="Held now" paise={held} />
-        <Stat label="Withdrawn as cash" paise={trail.cashed_out_paise} />
-        <Stat label="Back with victim" paise={trail.returned_paise} />
+        <Stat tone="reported" label="Reported stolen" paise={trail.amount_paise} />
+        <Stat tone="held" label="Held now" paise={held} />
+        <Stat tone="cash" label="Withdrawn as cash" paise={trail.cashed_out_paise} />
+        <Stat tone="returned" label="Back with victim" paise={trail.returned_paise} />
       </div>
 
       <section className="card">
@@ -178,7 +178,11 @@ export default function CaseView({ token, trail, busy, onDecide }) {
                   <td>{holding?.bank_code ?? ""}</td>
                   <td className="number">{money(holding?.tagged_paise ?? 0)}</td>
                   <td className="number">{tag ? money(tag.amount_paise) : ""}</td>
-                  <td>{HOLD_LABELS[tag?.status] ?? "Not held"}</td>
+                  <td>
+                  <span className={`pill ${tag?.status ?? "none"}`}>
+                    {HOLD_LABELS[tag?.status] ?? "Not held"}
+                  </span>
+                </td>
                   <td className="row-actions">
                     {tag?.status === "held" && (
                       <button onClick={() => onDecide("confirm", account)} disabled={busy}>

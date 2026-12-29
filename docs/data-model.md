@@ -17,6 +17,14 @@
 
 Money is stored as integer paise. PINs and passwords are stored as salted hashes.
 
+| Record | Status values |
+|---|---|
+| Transfer | settled, held, reversed |
+| Case | open, confirmed, closed |
+| Tag | held, confirmed, released |
+
+A held tag past its expiry is shown as expired and no longer holds money.
+
 ## Database logins
 
 | Login | Own tables | Reads from other schemas |
