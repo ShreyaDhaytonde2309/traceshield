@@ -1,0 +1,13 @@
+{
+  "name": "ledger",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "hardhat build",
+    "node": "hardhat node"
+  },
+  "devDependencies": {
+    "hardhat": "3.25.0"
+  }
+}

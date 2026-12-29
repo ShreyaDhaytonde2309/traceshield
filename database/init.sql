@@ -1,0 +1,3 @@
+CREATE SCHEMA bank;
+CREATE SCHEMA guard;
+CREATE SCHEMA network;
