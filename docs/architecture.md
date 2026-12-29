@@ -66,7 +66,7 @@ sequenceDiagram
 ```
 
 1. The guard checks that the details are unchanged, unexpired and correctly signed, then checks the PIN.
-2. With the normal PIN, a low score is allowed, a medium score asks the customer to confirm after a warning, and a high score is held for a reviewer. If the shared ledger cannot be reached, the customer is asked to confirm.
+2. With the normal PIN, a low score is allowed, a medium score asks the customer to confirm after a warning, and a high score is held for a reviewer. If the shared ledger cannot be reached, the score is raised to at least 31, so the customer is asked to confirm.
 3. With the panic PIN, the guard orders a silent hold.
 4. The network settles or holds a payment only if both signatures match it and the order has not expired. Releasing or returning a held payment needs a new order signed by the guard.
 
@@ -107,7 +107,6 @@ The investigator screen needs the reviewer token. Its review queue lists held pa
 | Amount 3 to 5 times the usual | 15 |
 | 3 or more approvals in 10 minutes | 25 |
 | Isolation Forest finds an unusual pattern | 15 |
-| Shared alerts could not be checked | 35 |
 
 The score is capped at 100. The model is trained at start on synthetic data. A failed signature, expired intent or reused one-time value blocks the payment whatever the score is. Thresholds and points are demonstration values.
 

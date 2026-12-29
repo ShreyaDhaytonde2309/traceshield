@@ -8,7 +8,6 @@ ALLOW_UP_TO = 30
 VERIFY_UP_TO = 70
 DEFAULT_TYPICAL_PAISE = 500000
 RAPID_PAYMENT_COUNT = 3
-UNCHECKED_ALERTS_POINTS = ALLOW_UP_TO + 5
 
 
 def train_model():
@@ -28,11 +27,9 @@ def assess(
     typical = median(past_amounts) if past_amounts else DEFAULT_TYPICAL_PAISE
     ratio = amount_paise / typical
     unusual = MODEL.predict([[math.log(ratio), recent_count]])[0] == -1
-    unchecked = reported_by_banks is None
     reported = reported_by_banks or 0
     signals = [
         (reported > 0, 45 * reported, "receiver reported for fraud"),
-        (unchecked, UNCHECKED_ALERTS_POINTS, "shared alerts could not be checked"),
         (new_device, 25, "new device"),
         (new_payee, 20, "new payee"),
         (ratio >= 5, 25, "amount far above usual"),
@@ -42,4 +39,8 @@ def assess(
     ]
     matched = [(points, reason) for hit, points, reason in signals if hit]
     score = min(sum(points for points, _ in matched), 100)
-    return score, [reason for _, reason in matched]
+    reasons = [reason for _, reason in matched]
+    if reported_by_banks is None:
+        score = max(score, ALLOW_UP_TO + 1)
+        reasons.append("shared alerts could not be checked")
+    return score, reasons
