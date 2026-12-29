@@ -8,6 +8,42 @@ A banking security prototype. It checks every payment before money leaves. When 
 
 ![Overview screen](docs/images/overview.jpg)
 
+## About the project
+
+TraceShield is built for the blockchain and cybersecurity theme. It protects a payment at two moments: before the money leaves the account, and after a fraud has already happened.
+
+### The problem
+
+People lose money to stolen passwords, scam calls, altered payments and threats, and the payment often looks genuine to the bank. Once it goes through, the money is split across accounts within minutes. Freezing whole accounts hurts people who received it without knowing where it came from, and one bank rarely knows what another has seen.
+
+### Our solution
+
+An independent guard sits between the bank and the payment network. A new payment moves only when the customer's device has signed its exact details and the guard has approved it. If a fraud still gets through, TraceShield follows the money, holds only the stolen amount and warns other banks.
+
+### A story from the demo
+
+1. ₹80,000 is stolen from a customer.
+2. It is split across four accounts, and ₹20,000 is withdrawn as cash.
+3. An investigator reports the transfer. TraceShield holds the remaining ₹60,000 where it sits, and the rest of each account keeps working.
+4. One receiver turns out to be innocent, and their ₹12,000 is released.
+5. The scammer's account is confirmed. A customer of another bank who tries to pay it is stopped for a check and told that a bank has reported it.
+
+### Who it helps
+
+| User | What they get |
+|---|---|
+| Bank customers | Payments that cannot be altered, and a silent way to signal a threat |
+| Fraud investigators | A picture of where the money went, and evidence that shows any change |
+| Other banks | A warning before their customers pay a reported account |
+
+### Where the technology fits
+
+| Area | Use |
+|---|---|
+| Cybersecurity | Device signatures, guard approval, PIN lockout and a separate database login for each service |
+| Blockchain | A shared ledger of keyed account hashes and evidence fingerprints, run here as a local development chain |
+| Machine learning | An anomaly model adds points to the risk score. It is trained on synthetic data |
+
 ## What it does
 
 | Stage | Feature | Result |
