@@ -35,6 +35,7 @@
 - Tags are placed only when the case opens. Money that moves after a tag is released or expires is traced but not held again.
 - The risk model is trained on synthetic data only.
 - Shared hashes are only as private as the shared key.
+- The customer screen, investigator screen and attack lab are one web app for the demonstration. A real deployment serves them separately and does not ship the attack lab.
 - The ledger is a single local development chain held in memory. Restarting it erases alerts and fingerprints until they are published again.
 - The ledger node signs for any caller that can reach it, so bank identity is not proven. A real deployment needs a permissioned network with a key for each bank.
 - If the ledger cannot be reached, payments continue without the shared alert signal.

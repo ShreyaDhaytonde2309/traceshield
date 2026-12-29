@@ -29,12 +29,16 @@ export async function getDevice({ name, token }) {
   }
   const stored = await withStore("readonly", (store) => store.get(name));
   if (stored) return stored;
+  const device = await createDevice(token);
+  await withStore("readwrite", (store) => store.put(device, name));
+  return device;
+}
+
+export async function createDevice(token) {
   const keys = await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]);
   const publicKey = toBase64(await crypto.subtle.exportKey("raw", keys.publicKey));
   const { id } = await registerDevice(token, publicKey);
-  const device = { id, privateKey: keys.privateKey };
-  await withStore("readwrite", (store) => store.put(device, name));
-  return device;
+  return { id, privateKey: keys.privateKey };
 }
 
 export const forgetDevice = (name) => withStore("readwrite", (store) => store.delete(name));

@@ -37,3 +37,23 @@ export const addPayee = (token, accountNumber) =>
 export const registerDevice = (token, publicKey) =>
   send("/api/bank/devices", token, { public_key: publicKey });
 export const authorize = (body) => request("/api/authorizations", { method: "POST", body });
+
+export const getHeld = (token) => read("/api/reviews", { token });
+export const decideHeld = (token, id, action) => send(`/api/reviews/${id}`, token, { action });
+export const getCases = (token) => read("/api/cases", { token });
+export const getReportable = (token) => read("/api/cases/reportable", { token });
+export const openCase = (token, transferId) =>
+  send("/api/cases", token, { transfer_id: transferId });
+export const getTrail = (token, id) => read(`/api/cases/${id}/trail`, { token });
+export const decideTag = (token, id, action, account) =>
+  send(`/api/cases/${id}/review`, token, { action, account_number: account });
+export const buildEvidence = (token, id) => send(`/api/cases/${id}/evidence`, token);
+export const verifyEvidence = (token, report) => send("/api/evidence/verify", token, { report });
+
+export async function attempt(path, body) {
+  try {
+    return await request(path, { method: "POST", body });
+  } catch (failure) {
+    return { status: failure.status, message: failure.message };
+  }
+}

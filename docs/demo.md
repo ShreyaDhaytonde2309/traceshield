@@ -11,38 +11,35 @@
 | 7 | Second bank checks the receiver | Warning from shared alerts |
 | 8 | Evidence file is created | Fingerprint anchored |
 
-## Sample theft
+## Before you start
 
-The database starts with a stolen payment of 80,000 rupees from `100000000003`, split across several accounts, with part withdrawn as cash. Set `REVIEW_TOKEN` in the shell to the value in `.env`, then open the case and read the trail.
+Run `docker compose down -v`, then `docker compose up --build`, and open http://localhost:5173. Keep `.env` at hand for the demo password, the two PINs and the reviewer token.
 
-```bash
-curl -X POST http://localhost:8003/cases -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d '{"transfer_id":"00000000-0000-4000-8000-000000000001"}'
-```
+## Attack lab
 
-```bash
-curl http://localhost:8003/cases/1/trail -H "authorization: Bearer $REVIEW_TOKEN"
-```
+Enter the demo password, PIN and panic PIN, then run these in order.
 
-Opening the case also holds the traced amounts. To keep or lift a hold, send `confirm` or `release`, for one account or for all.
+1. Change the receiver after signing.
+2. Send the same signed payment twice.
+3. Skip the guard and call the bank network.
+4. Stolen password and PIN.
+5. Forced to pay, customer enters the panic PIN.
+6. Victim is talked into paying a scammer.
 
-```bash
-curl -X POST http://localhost:8003/cases/1/review -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d '{"action":"release","account_number":"100000000002"}'
-```
+## Investigator
 
-## Alert and evidence
+Sign in with the reviewer token.
 
-Confirm the hold on `200000000003` to publish an alert. Then sign in to the web app as `meera`, add `200000000003` as a payee and send money. The screen says that a bank reported the account.
+1. Under held payments, return the panic payment to the sender and reject the stolen one.
+2. Open a case on the 80,000 rupee transfer from `100000000003`. The database starts with this theft, split across several accounts with part withdrawn as cash.
+3. Read the money trail. Only the traced amount is held in each account.
+4. Confirm the hold on `200000000004`. This publishes an alert to the ledger.
+5. Release the hold on `100000000002` to show that an innocent receiver is freed.
 
-```bash
-curl -X POST http://localhost:8003/cases/1/review -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d '{"action":"confirm","account_number":"200000000003"}'
-```
+## Shared alert
 
-Build the evidence file and check it. Change any value in the file and check again to see it fail.
+Return to the attack lab and run "Another customer pays the same scammer". The payment is held because a bank reported the account.
 
-```bash
-curl -X POST http://localhost:8003/cases/1/evidence -H "authorization: Bearer $REVIEW_TOKEN" -o /tmp/evidence.json
-```
+## Evidence
 
-```bash
-curl -X POST http://localhost:8003/evidence/verify -H "authorization: Bearer $REVIEW_TOKEN" -H "content-type: application/json" -d @/tmp/evidence.json
-```
+On the investigator tab, build and anchor the file, check it, then check the altered copy. The altered copy fails. A downloaded file can be edited and checked the same way.

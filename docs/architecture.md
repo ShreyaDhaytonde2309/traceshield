@@ -44,6 +44,10 @@ Fields are serialized with sorted keys and no spaces, then signed with Ed25519. 
 
 The browser creates the device key pair. The private key cannot be exported and stays in browser storage. The screen shows the sender, receiver and amount from the intent, and signs only after the customer confirms. The web server passes bank requests to the bank and only the authorization request to the guard, so the PIN does not pass through the bank service.
 
+## Investigator screen and attack lab
+
+The investigator tab needs the reviewer token. It lists held payments and recent transfers, opens cases, draws the money trail, confirms or releases holds and builds evidence files. The attack lab tab sends real attack requests with demo accounts and shows what the server answered. The web server relays only the reviewer, case, verification and settlement paths that these tabs need.
+
 ## Panic hold
 
 The network takes the money out of the sender account and gives it to nobody. The sender sees the same success message, balance and history as for a normal payment. The receiver sees nothing. The payment appears first in the reviewer list, and a reviewer releases it to the receiver or returns it to the sender. Held payments do not count as payment history for the risk score.

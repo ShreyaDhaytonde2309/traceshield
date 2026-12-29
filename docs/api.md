@@ -17,6 +17,8 @@
 | network | GET /accounts/{number}/transfers | Account history |
 | network | POST /settlements | Settle or hold a payment approved by the guard |
 | network | POST /transfers/{id}/resolve | Release or return a held payment |
+| network | GET /cases | List cases, needs reviewer token |
+| network | GET /cases/reportable | List recent transfers without a case, needs reviewer token |
 | network | POST /cases | Open a fraud case, needs reviewer token |
 | network | GET /cases/{id}/trail | Get the money trail, needs reviewer token |
 | network | POST /cases/{id}/review | Confirm or release tags, needs reviewer token |
