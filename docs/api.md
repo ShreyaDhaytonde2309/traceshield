@@ -19,7 +19,7 @@
 | network | POST /transfers/{id}/resolve | Release or return a held payment |
 | network | POST /cases | Open a fraud case, needs reviewer token |
 | network | GET /cases/{id}/trail | Get the money trail, needs reviewer token |
-| network | POST /cases/{id}/review | Confirm or release tags |
+| network | POST /cases/{id}/review | Confirm or release tags, needs reviewer token |
 | network | POST /cases/{id}/evidence | Build and anchor the report |
 
 ## Ledger contract

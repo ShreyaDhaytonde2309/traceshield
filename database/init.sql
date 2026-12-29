@@ -78,7 +78,18 @@ CREATE TABLE network.cases (
     transfer_id uuid NOT NULL UNIQUE REFERENCES network.transfers,
     amount_paise bigint NOT NULL CHECK (amount_paise > 0),
     status text NOT NULL DEFAULT 'open',
-    opened_at timestamptz NOT NULL DEFAULT now()
+    opened_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE network.tags (
+    case_id integer NOT NULL REFERENCES network.cases,
+    account_number text NOT NULL REFERENCES network.accounts,
+    amount_paise bigint NOT NULL CHECK (amount_paise > 0),
+    expires_at timestamptz NOT NULL,
+    status text NOT NULL DEFAULT 'held'
+        CHECK (status IN ('held', 'confirmed', 'released')),
+    released_at timestamptz,
+    PRIMARY KEY (case_id, account_number)
 );
 
 INSERT INTO network.accounts (number, bank_code, balance_paise) VALUES

@@ -14,6 +14,7 @@ from common.signing import (
 )
 from fastapi import FastAPI, HTTPException
 from network import cases
+from network.tags import held_amount, lock_money
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
@@ -50,9 +51,10 @@ def get_account(number: str):
             "WHERE number = %s",
             (number,),
         ).fetchone()
-    if account is None:
-        raise HTTPException(404, "account not found")
-    return account
+        if account is None:
+            raise HTTPException(404, "account not found")
+        held = min(held_amount(db, number), account["balance_paise"])
+    return {**account, "held_paise": held}
 
 
 @app.get("/accounts/{number}/transfers")
@@ -87,6 +89,7 @@ def resolve(payment_id: UUID, resolution: Resolution):
     if not verify(guard_public_key(), resolution.guard_signature, message):
         raise HTTPException(403, "invalid guard signature")
     with connect() as db:
+        lock_money(db)
         return apply_resolution(db, payment_id, resolution.action)
 
 
@@ -125,6 +128,7 @@ def change_balance(db, account_number, amount_paise):
 
 def apply_settlement(db, settlement):
     intent = settlement.intent
+    lock_money(db)
     balances = lock_accounts(db, intent.from_account, intent.to_account)
     existing = db.execute(
         f"SELECT {COLUMNS} FROM network.transfers WHERE id = %s",
@@ -140,6 +144,9 @@ def apply_settlement(db, settlement):
         return existing
     if balances[intent.from_account] < intent.amount_paise:
         raise HTTPException(409, "insufficient funds")
+    free = balances[intent.from_account] - held_amount(db, intent.from_account)
+    if free < intent.amount_paise:
+        raise HTTPException(409, "part of the balance is held for review")
     status = "held" if settlement.outcome == "hold" else "settled"
     change_balance(db, intent.from_account, -intent.amount_paise)
     if status == "settled":
@@ -170,6 +177,8 @@ def apply_resolution(db, payment_id, action):
         return transfer
     if transfer["status"] != "held":
         raise HTTPException(409, f"transfer is {transfer['status']}")
+    if action == "release" and held_amount(db, transfer["from_account"]):
+        raise HTTPException(409, "the sender has money under a case")
     lock_accounts(db, transfer["from_account"], transfer["to_account"])
     owner = "to_account" if action == "release" else "from_account"
     change_balance(db, transfer[owner], transfer["amount_paise"])

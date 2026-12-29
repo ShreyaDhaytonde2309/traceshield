@@ -53,6 +53,11 @@ h2 {
   margin: 0;
 }
 
+.balance .held {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
 .balance .amount {
   font-size: 2rem;
   font-weight: 700;

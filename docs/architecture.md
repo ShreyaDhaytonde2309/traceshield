@@ -82,6 +82,8 @@ When a case opens, the reported amount is tagged.
 - A tag expires after a set time unless an investigator confirms it.
 - The total of held tags and money already cashed out always equals the reported amount.
 
+Tags are placed when the case opens. A tag lasts 24 hours unless a reviewer confirms it, and a reviewer can release it for one account or for all. The account owner sees how much is held and how much is free. Opening or reviewing a case blocks settlement for that moment, so money cannot slip out while tags are placed.
+
 ## Shared alerts
 
 The ledger stores a keyed hash of the flagged account, the reporting bank and the time. The key is shared by member banks and never stored on the ledger. Only registered banks can write. No personal data is stored.
