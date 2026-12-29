@@ -86,6 +86,9 @@ services:
       - "127.0.0.1:8545:8545"
   web:
     build: web
+    environment:
+      BANK_URL: http://bank:8000
+      GUARD_URL: http://guard:8000
     ports:
       - "127.0.0.1:5173:5173"
 volumes:
