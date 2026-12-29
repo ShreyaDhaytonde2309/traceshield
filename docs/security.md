@@ -17,6 +17,10 @@
 - Malware that controls the customer device can request a signature for a false payment.
 - An attacker who can replace a registered device key can sign payments.
 - A stolen guard key removes the guard check.
+- A compromised bank service can register its own device key. Paying a new receiver from it needs the PIN, which the bank service never holds, but a usual amount to a known receiver passes.
+- A held payment does not reserve the money.
+- The PIN locks after 5 wrong attempts and has no reset.
+- Reviewers share one token.
 - All services share one database login, so a compromised service can edit other schemas. Separate logins are needed before the enforcement claim holds against a compromised bank service.
 - Cash withdrawn before tagging cannot be slowed.
 - The risk model is trained on synthetic data only.

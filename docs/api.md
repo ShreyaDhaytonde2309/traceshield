@@ -10,8 +10,9 @@
 | bank | POST /payees | Add a payee |
 | bank | POST /intents | Create a payment intent |
 | guard | POST /intents | Issue an intent, called by bank |
-| guard | POST /authorizations | Submit a signed intent, PIN added in step 7 |
-| guard | POST /reviews/{intent_id} | Release or reject a held payment |
+| guard | POST /authorizations | Submit a signed intent, with PIN when asked |
+| guard | GET /reviews | List held payments, needs reviewer token |
+| guard | POST /reviews/{intent_id} | Release or reject a held payment, needs reviewer token |
 | network | GET /accounts/{number} | Account and balance |
 | network | GET /accounts/{number}/transfers | Account history |
 | network | POST /settlements | Settle an approved payment |

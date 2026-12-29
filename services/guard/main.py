@@ -1,25 +1,33 @@
-import os
 import secrets
 import time
+from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
-import httpx
 from common.db import connect
 from common.devices import device_key
-from common.signing import (
-    Intent,
-    approval_message,
-    device_message,
-    guard_sign,
-    verify,
-)
+from common.signing import Intent, device_message, verify
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+from guard import reviews
+from guard.history import score_intent
+from guard.pins import check_pin, seed_pins
+from guard.risk import ALLOW_UP_TO, VERIFY_UP_TO
+from guard.settlement import approve, settle
+from guard.store import Decision, lock_intent, record
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 INTENT_LIFETIME_SECONDS = 120
 
-app = FastAPI(title="guard")
+
+@asynccontextmanager
+async def lifespan(app):
+    seed_pins()
+    yield
+
+
+app = FastAPI(title="guard", lifespan=lifespan)
+app.include_router(reviews.router)
 
 
 class IntentRequest(BaseModel):
@@ -32,6 +40,7 @@ class IntentRequest(BaseModel):
 class Authorization(BaseModel):
     intent: Intent
     signature: str = Field(max_length=200)
+    pin: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
 @app.get("/health")
@@ -64,35 +73,42 @@ def create_intent(request: IntentRequest):
 def authorize(authorization: Authorization):
     intent = authorization.intent
     with connect() as db:
-        stored = db.execute(
-            "SELECT payload, status FROM guard.intents WHERE id = %s FOR UPDATE",
-            (intent.payment_id,),
-        ).fetchone()
+        stored = lock_intent(db, intent.payment_id)
         if stored is None:
             raise HTTPException(404, "payment not found")
-        if stored["status"] not in ("pending", "approved"):
+        if stored["status"] not in ("pending", "pin_required", "approved"):
             raise HTTPException(409, f"payment already {stored['status']}")
-        reason = find_problem(db, authorization, stored["payload"])
-        approval = None if reason else guard_sign(approval_message(intent))
-        status = "blocked" if reason else "approved"
-        db.execute(
-            "UPDATE guard.intents SET status = %s WHERE id = %s",
-            (status, intent.payment_id),
+        decision = decide(db, authorization, stored)
+        record(db, intent.payment_id, decision, authorization.signature)
+    if decision.status == "blocked" or (
+        decision.status == "pin_required" and decision.reason
+    ):
+        raise HTTPException(403, decision.reason)
+    if decision.status in ("pin_required", "held"):
+        return JSONResponse(
+            {"status": decision.status, "payment_id": str(intent.payment_id)}, 202
         )
-        db.execute(
-            "INSERT INTO guard.decisions (intent_id, outcome, reason, signature) "
-            "VALUES (%s, %s, %s, %s)",
-            (intent.payment_id, status, reason, approval),
-        )
-    if reason:
-        raise HTTPException(403, reason)
-    transfer = settle(authorization, approval)
-    with connect() as db:
-        db.execute(
-            "UPDATE guard.intents SET status = 'settled' WHERE id = %s",
-            (intent.payment_id,),
-        )
-    return transfer
+    return settle(intent, authorization.signature, decision.approval, intent.expires_at)
+
+
+def decide(db, authorization, stored):
+    intent = authorization.intent
+    problem = find_problem(db, authorization, stored["payload"])
+    if problem:
+        return Decision("blocked", problem)
+    score, reasons = None, None
+    if stored["status"] != "approved":
+        score, reasons = score_intent(db, intent)
+        if score > VERIFY_UP_TO:
+            return Decision("held", score=score, reasons=reasons)
+        if score > ALLOW_UP_TO:
+            if authorization.pin is None:
+                return Decision("pin_required", score=score, reasons=reasons)
+            problem = check_pin(db, intent.from_account, authorization.pin)
+            if problem:
+                return Decision("pin_required", problem, score, reasons)
+    approval = approve(intent, intent.expires_at)
+    return Decision("approved", score=score, reasons=reasons, approval=approval)
 
 
 def find_problem(db, authorization, stored):
@@ -107,21 +123,3 @@ def find_problem(db, authorization, stored):
     if not verify(key, authorization.signature, device_message(intent)):
         return "invalid device signature"
     return None
-
-
-def settle(authorization, approval):
-    try:
-        response = httpx.post(
-            os.environ["NETWORK_URL"] + "/settlements",
-            json={
-                "intent": authorization.intent.model_dump(mode="json"),
-                "device_signature": authorization.signature,
-                "guard_signature": approval,
-            },
-            timeout=10,
-        )
-    except httpx.HTTPError:
-        raise HTTPException(503, "payment network unavailable")
-    if response.is_error:
-        raise HTTPException(response.status_code, response.json()["detail"])
-    return response.json()
