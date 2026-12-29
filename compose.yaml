@@ -5,8 +5,12 @@ services:
       POSTGRES_USER: traceshield
       POSTGRES_DB: traceshield
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BANK_DB_PASSWORD: ${BANK_DB_PASSWORD:?set BANK_DB_PASSWORD in .env}
+      GUARD_DB_PASSWORD: ${GUARD_DB_PASSWORD:?set GUARD_DB_PASSWORD in .env}
+      NETWORK_DB_PASSWORD: ${NETWORK_DB_PASSWORD:?set NETWORK_DB_PASSWORD in .env}
     volumes:
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./database/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "traceshield"]
       interval: 5s
@@ -28,9 +32,9 @@ services:
         SERVICE: bank
     environment:
       PGHOST: database
-      PGUSER: traceshield
+      PGUSER: bank_service
       PGDATABASE: traceshield
-      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGPASSWORD: ${BANK_DB_PASSWORD:?set BANK_DB_PASSWORD in .env}
       NETWORK_URL: http://network:8000
       GUARD_URL: http://guard:8000
       DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
@@ -49,9 +53,9 @@ services:
       DEMO_PANIC_PIN: ${DEMO_PANIC_PIN:?set DEMO_PANIC_PIN in .env}
       REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
       PGHOST: database
-      PGUSER: traceshield
+      PGUSER: guard_service
       PGDATABASE: traceshield
-      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGPASSWORD: ${GUARD_DB_PASSWORD:?set GUARD_DB_PASSWORD in .env}
       NETWORK_URL: http://network:8000
       LEDGER_URL: http://ledger:8545
       LEDGER_DIR: /ledger
@@ -75,9 +79,9 @@ services:
         SERVICE: network
     environment:
       PGHOST: database
-      PGUSER: traceshield
+      PGUSER: network_service
       PGDATABASE: traceshield
-      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGPASSWORD: ${NETWORK_DB_PASSWORD:?set NETWORK_DB_PASSWORD in .env}
       REVIEW_TOKEN: ${REVIEW_TOKEN:?set REVIEW_TOKEN in .env}
       LEDGER_URL: http://ledger:8545
       LEDGER_DIR: /ledger

@@ -16,3 +16,13 @@
 | network | evidence | case_id, report, fingerprint, anchored_tx, created_at |
 
 Money is stored as integer paise. PINs and passwords are stored as salted hashes.
+
+## Database logins
+
+| Login | Own tables | Reads from other schemas |
+|---|---|---|
+| bank_service | Reads and adds bank customers, sessions, payees and devices | Nothing |
+| guard_service | Reads, adds and updates intents and PINs; reads and adds decisions | Customer account numbers and device public keys |
+| network_service | Reads and updates accounts; reads, adds and updates transfers, cases and tags; adds evidence | Customer account numbers and device public keys |
+
+No service login can delete a row. Decisions can only be added, not changed.

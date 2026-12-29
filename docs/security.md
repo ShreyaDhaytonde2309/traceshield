@@ -6,7 +6,7 @@
 |---|---|
 | Changed amount or receiver | Device signature over exact fields |
 | Replayed payment | One-time value and expiry |
-| Bank service compromised | Network requires device and guard signatures |
+| Bank service compromised | Network requires device and guard signatures, and the bank database login cannot reach guard or network data |
 | Stolen password | New device and behaviour raise risk, PIN required |
 | Customer under threat | Panic PIN returns the normal screen and holds the money |
 | False accusation | Only the tagged amount is held, tags expire, review is required |
@@ -26,7 +26,7 @@
 - The panic alert is the reviewer list and a server log line. Family members are not notified.
 - The PIN locks after 5 wrong attempts and has no reset.
 - Reviewers share one token.
-- All services share one database login, so a compromised service can edit other schemas. Separate logins are needed before the enforcement claim holds against a compromised bank service.
+- The database administrator account can change any record, and all schemas sit on one server.
 - Cash withdrawn before tagging cannot be slowed.
 - The trail counts reported money as leaving first, so an account's own money sent after receiving it can be traced as stolen.
 - Two cases that cover the same money can count it twice, and hold more than was stolen.
