@@ -1,6 +1,14 @@
-from uuid import UUID
+import time
 
 from common.db import connect
+from common.devices import device_key
+from common.signing import (
+    Intent,
+    approval_message,
+    device_message,
+    guard_public_key,
+    verify,
+)
 from fastapi import FastAPI, HTTPException
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
@@ -9,10 +17,9 @@ app = FastAPI(title="network")
 
 
 class Settlement(BaseModel):
-    id: UUID
-    from_account: str
-    to_account: str
-    amount_paise: int = Field(strict=True, gt=0, le=10**12)
+    intent: Intent
+    device_signature: str = Field(max_length=200)
+    guard_signature: str = Field(max_length=200)
 
 
 @app.get("/health")
@@ -46,17 +53,34 @@ def get_transfers(number: str):
 
 @app.post("/settlements")
 def settle(settlement: Settlement):
-    if settlement.from_account == settlement.to_account:
+    intent = settlement.intent
+    if intent.from_account == intent.to_account:
         raise HTTPException(422, "accounts must differ")
     try:
         with connect() as db:
-            return apply_settlement(db, settlement)
+            check_signatures(db, settlement)
+            return apply_settlement(db, intent)
     except UniqueViolation:
         raise HTTPException(409, "transfer id already used")
 
 
-def apply_settlement(db, settlement):
-    numbers = [settlement.from_account, settlement.to_account]
+def check_signatures(db, settlement):
+    intent = settlement.intent
+    if intent.expires_at < time.time():
+        raise HTTPException(403, "payment expired")
+    key = device_key(db, intent.device_id, intent.from_account)
+    if key is None or not verify(
+        key, settlement.device_signature, device_message(intent)
+    ):
+        raise HTTPException(403, "invalid device signature")
+    if not verify(
+        guard_public_key(), settlement.guard_signature, approval_message(intent)
+    ):
+        raise HTTPException(403, "invalid guard signature")
+
+
+def apply_settlement(db, intent):
+    numbers = [intent.from_account, intent.to_account]
     rows = db.execute(
         "SELECT number, balance_paise FROM network.accounts "
         "WHERE number = ANY(%s) ORDER BY number FOR UPDATE",
@@ -68,36 +92,36 @@ def apply_settlement(db, settlement):
     existing = db.execute(
         "SELECT id, from_account, to_account, amount_paise, settled_at "
         "FROM network.transfers WHERE id = %s",
-        (settlement.id,),
+        (intent.payment_id,),
     ).fetchone()
     if existing:
         same = all(
-            existing[field] == getattr(settlement, field)
+            existing[field] == getattr(intent, field)
             for field in ("from_account", "to_account", "amount_paise")
         )
         if not same:
             raise HTTPException(409, "transfer id already used")
         return existing
-    if balances[settlement.from_account] < settlement.amount_paise:
+    if balances[intent.from_account] < intent.amount_paise:
         raise HTTPException(409, "insufficient funds")
     db.execute(
         "UPDATE network.accounts SET balance_paise = balance_paise - %s "
         "WHERE number = %s",
-        (settlement.amount_paise, settlement.from_account),
+        (intent.amount_paise, intent.from_account),
     )
     db.execute(
         "UPDATE network.accounts SET balance_paise = balance_paise + %s "
         "WHERE number = %s",
-        (settlement.amount_paise, settlement.to_account),
+        (intent.amount_paise, intent.to_account),
     )
     return db.execute(
         "INSERT INTO network.transfers (id, from_account, to_account, amount_paise) "
         "VALUES (%s, %s, %s, %s) "
         "RETURNING id, from_account, to_account, amount_paise, settled_at",
         (
-            settlement.id,
-            settlement.from_account,
-            settlement.to_account,
-            settlement.amount_paise,
+            intent.payment_id,
+            intent.from_account,
+            intent.to_account,
+            intent.amount_paise,
         ),
     ).fetchone()
