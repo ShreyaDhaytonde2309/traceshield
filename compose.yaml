@@ -1,0 +1,51 @@
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: traceshield
+      POSTGRES_DB: traceshield
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "traceshield"]
+      interval: 5s
+      retries: 10
+  bank:
+    build:
+      context: services
+      args:
+        SERVICE: bank
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+  guard:
+    build:
+      context: services
+      args:
+        SERVICE: guard
+    ports:
+      - "127.0.0.1:8002:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+  network:
+    build:
+      context: services
+      args:
+        SERVICE: network
+    ports:
+      - "127.0.0.1:8003:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+  ledger:
+    build: ledger
+    ports:
+      - "127.0.0.1:8545:8545"
+  web:
+    build: web
+    ports:
+      - "127.0.0.1:5173:5173"

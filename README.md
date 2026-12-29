@@ -7,3 +7,12 @@ A banking security prototype that checks every payment before money leaves, and 
 ## Documentation
 
 See [docs](docs/).
+
+## Run
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Web app: http://localhost:5173
