@@ -25,12 +25,12 @@ flowchart LR
 ## Payment flow
 
 1. The bank asks the guard for a payment intent with a one-time value and an expiry time.
-2. The customer device signs the intent.
-3. The guard checks that the details are unchanged, unexpired and correctly signed.
+2. The customer checks the details and enters a PIN, and the device signs the intent.
+3. The guard checks that the details are unchanged, unexpired and correctly signed, and checks the PIN.
 4. The guard scores the risk.
-5. A low score is allowed. A medium score needs the PIN. A high score is held for a reviewer.
-6. For an allowed or released payment the guard signs an approval with a time limit.
-7. The network settles only if both the device and guard signatures match the payment and the approval has not expired.
+5. With the normal PIN, a low score is allowed, a medium score asks the customer to confirm after a warning, and a high score is held for a reviewer. With the panic PIN, the guard orders a silent hold.
+6. The guard signs an approval or a hold order with a time limit.
+7. The network acts only if both the device and guard signatures match the payment and the order has not expired.
 
 The network is the enforcement point. A compromised bank service cannot skip the guard, because it does not hold the guard key or the device key.
 
@@ -44,12 +44,16 @@ Fields are serialized with sorted keys and no spaces, then signed with Ed25519. 
 
 The browser creates the device key pair. The private key cannot be exported and stays in browser storage. The screen shows the sender, receiver and amount from the intent, and signs only after the customer confirms. The web server passes bank requests to the bank and only the authorization request to the guard, so the PIN does not pass through the bank service.
 
+## Panic hold
+
+The network takes the money out of the sender account and gives it to nobody. The sender sees the same success message, balance and history as for a normal payment. The receiver sees nothing. The payment appears first in the reviewer list, and a reviewer releases it to the receiver or returns it to the sender. Held payments do not count as payment history for the risk score.
+
 ## Risk policy
 
 | Score | Decision |
 |---|---|
 | 0 to 30 | Allow |
-| 31 to 70 | Ask for the PIN |
+| 31 to 70 | Warn and ask the customer to confirm |
 | 71 to 100 | Hold for review |
 
 | Signal | Points |

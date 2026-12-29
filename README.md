@@ -17,6 +17,6 @@ docker compose up --build
 
 Web app: http://localhost:5173. Use `localhost`, because browsers only allow signing there or over HTTPS.
 
-Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` and `DEMO_PIN` from `.env`. Reviewing held payments needs the `REVIEW_TOKEN`.
+Demo users are `asha`, `ravi` and `meera`, with the `DEMO_PASSWORD` and `DEMO_PIN` from `.env`. Paying with `DEMO_PANIC_PIN` holds the money while the screen shows it as sent. Reviewing held payments needs the `REVIEW_TOKEN`.
 
 Reset the data with `docker compose down -v`.

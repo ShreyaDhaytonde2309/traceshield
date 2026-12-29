@@ -75,19 +75,20 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
     });
   }
 
-  async function submit(signed, code) {
+  async function submit(request) {
     let response;
     try {
-      response = await authorize(code ? { ...signed, pin: code } : signed);
+      response = await authorize(request);
     } catch (failure) {
       if (failure.message !== "wrong PIN") throw failure;
       setPin("");
+      setPayment(({ device, intent }) => ({ device, intent }));
       setNotice({ tone: "bad", text: "Wrong PIN. Try again." });
       return;
     }
     const { status, data } = response;
-    if (status === 202 && data.status === "pin_required") {
-      setPayment((current) => ({ ...current, signed }));
+    if (status === 202 && data.status === "confirm_required") {
+      setPayment((current) => ({ ...current, pending: request }));
     } else if (status === 202) {
       finish("warn", "Payment held for review. No money has moved.");
     } else {
@@ -98,16 +99,15 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
     }
   }
 
-  const confirm = () =>
+  function pay(event) {
+    event.preventDefault();
     run(async () => {
       const signature = await signIntent(payment.device, payment.intent);
-      await submit({ intent: payment.intent, signature });
+      await submit({ intent: payment.intent, signature, pin });
     });
-
-  function sendPin(event) {
-    event.preventDefault();
-    run(() => submit(payment.signed, pin));
   }
+
+  const sendAnyway = () => run(() => submit({ ...payment.pending, confirmed: true }));
 
   return (
     <section className="card">
@@ -142,8 +142,8 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
         </form>
       )}
 
-      {payment && !payment.signed && (
-        <>
+      {payment && !payment.pending && (
+        <form onSubmit={pay}>
           <p>Check the details before you sign.</p>
           <dl>
             <dt>From</dt>
@@ -153,23 +153,6 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
             <dt>Amount</dt>
             <dd>{money(payment.intent.amount_paise)}</dd>
           </dl>
-          <div className="actions">
-            <button onClick={confirm} disabled={busy}>
-              Sign and pay
-            </button>
-            <button className="quiet" onClick={cancel} disabled={busy}>
-              Cancel
-            </button>
-          </div>
-        </>
-      )}
-
-      {payment?.signed && (
-        <form onSubmit={sendPin}>
-          <p className="notice warn">
-            This payment of {money(payment.intent.amount_paise)} looks unusual. Enter your PIN to
-            continue.
-          </p>
           <label>
             PIN
             <input
@@ -185,12 +168,30 @@ export default function PayForm({ session, account, payees, onPaid, onSignOut })
             />
           </label>
           <div className="actions">
-            <button disabled={busy}>Confirm PIN</button>
+            <button disabled={busy}>Sign and pay</button>
             <button type="button" className="quiet" onClick={cancel} disabled={busy}>
               Cancel
             </button>
           </div>
         </form>
+      )}
+
+      {payment?.pending && (
+        <>
+          <p className="notice warn">
+            This payment of {money(payment.intent.amount_paise)} to {payment.intent.to_account} looks
+            unusual. Is anyone on a call or in a message telling you to make it? If someone is
+            pressuring you, cancel and contact your bank.
+          </p>
+          <div className="actions">
+            <button onClick={sendAnyway} disabled={busy}>
+              No, send it
+            </button>
+            <button className="quiet" onClick={cancel} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+        </>
       )}
     </section>
   );

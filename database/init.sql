@@ -53,6 +53,7 @@ CREATE TABLE guard.decisions (
 CREATE TABLE guard.pins (
     account_number text PRIMARY KEY,
     pin_hash text NOT NULL,
+    panic_pin_hash text NOT NULL,
     failed_attempts integer NOT NULL DEFAULT 0
 );
 
@@ -67,7 +68,9 @@ CREATE TABLE network.transfers (
     from_account text NOT NULL REFERENCES network.accounts,
     to_account text NOT NULL REFERENCES network.accounts,
     amount_paise bigint NOT NULL CHECK (amount_paise > 0),
-    settled_at timestamptz NOT NULL DEFAULT now()
+    settled_at timestamptz NOT NULL DEFAULT now(),
+    status text NOT NULL DEFAULT 'settled'
+        CHECK (status IN ('settled', 'held', 'reversed'))
 );
 
 INSERT INTO network.accounts (number, bank_code, balance_paise) VALUES

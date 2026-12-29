@@ -1,3 +1,4 @@
+import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
@@ -18,6 +19,9 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 INTENT_LIFETIME_SECONDS = 120
+OPEN_STATUSES = ("pending", "confirm_required", "approved", "panic_approved")
+
+log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -40,7 +44,8 @@ class IntentRequest(BaseModel):
 class Authorization(BaseModel):
     intent: Intent
     signature: str = Field(max_length=200)
-    pin: str | None = Field(default=None, pattern=r"^\d{6}$")
+    pin: str = Field(pattern=r"^\d{6}$")
+    confirmed: bool = False
 
 
 @app.get("/health")
@@ -76,38 +81,50 @@ def authorize(authorization: Authorization):
         stored = lock_intent(db, intent.payment_id)
         if stored is None:
             raise HTTPException(404, "payment not found")
-        if stored["status"] not in ("pending", "pin_required", "approved"):
-            raise HTTPException(409, f"payment already {stored['status']}")
+        if stored["status"] not in OPEN_STATUSES:
+            status = stored["status"].replace("panic_held", "settled")
+            raise HTTPException(409, f"payment already {status}")
         decision = decide(db, authorization, stored)
         record(db, intent.payment_id, decision, authorization.signature)
-    if decision.status == "blocked" or (
-        decision.status == "pin_required" and decision.reason
-    ):
+    if decision.refused:
         raise HTTPException(403, decision.reason)
-    if decision.status in ("pin_required", "held"):
+    if decision.status in ("confirm_required", "held"):
         return JSONResponse(
             {"status": decision.status, "payment_id": str(intent.payment_id)}, 202
         )
-    return settle(intent, authorization.signature, decision.approval, intent.expires_at)
+    outcome = "allow"
+    if decision.status == "panic_approved":
+        outcome = "hold"
+        log.warning("panic PIN used for payment %s", intent.payment_id)
+    return settle(
+        intent,
+        authorization.signature,
+        decision.approval,
+        intent.expires_at,
+        outcome,
+    )
 
 
 def decide(db, authorization, stored):
     intent = authorization.intent
+    status = stored["status"]
     problem = find_problem(db, authorization, stored["payload"])
     if problem:
-        return Decision("blocked", problem)
+        return Decision("blocked", problem, refused=True)
+    pin_kind, problem = check_pin(db, intent.from_account, authorization.pin)
+    if problem:
+        return Decision(status, problem, refused=True)
     score, reasons = None, None
-    if stored["status"] != "approved":
+    if status not in ("approved", "panic_approved"):
         score, reasons = score_intent(db, intent)
-        if score > VERIFY_UP_TO:
-            return Decision("held", score=score, reasons=reasons)
-        if score > ALLOW_UP_TO:
-            if authorization.pin is None:
-                return Decision("pin_required", score=score, reasons=reasons)
-            problem = check_pin(db, intent.from_account, authorization.pin)
-            if problem:
-                return Decision("pin_required", problem, score, reasons)
-    approval = approve(intent, intent.expires_at)
+    if pin_kind == "panic" or status == "panic_approved":
+        approval = approve(intent, intent.expires_at, "hold")
+        return Decision("panic_approved", "panic PIN used", score, reasons, approval)
+    if score is not None and score > VERIFY_UP_TO:
+        return Decision("held", score=score, reasons=reasons)
+    if score is not None and score > ALLOW_UP_TO and not authorization.confirmed:
+        return Decision("confirm_required", score=score, reasons=reasons)
+    approval = approve(intent, intent.expires_at, "allow")
     return Decision("approved", score=score, reasons=reasons, approval=approval)
 
 

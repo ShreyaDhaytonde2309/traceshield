@@ -35,13 +35,19 @@ def device_message(intent):
     return canonical(intent.model_dump(mode="json"))
 
 
-def approval_message(intent, valid_until):
+def approval_message(intent, valid_until, outcome):
     return canonical(
         {
             "intent": intent.model_dump(mode="json"),
-            "outcome": "allow",
+            "outcome": outcome,
             "valid_until": valid_until,
         }
+    )
+
+
+def resolution_message(payment_id, action, valid_until):
+    return canonical(
+        {"payment_id": str(payment_id), "action": action, "valid_until": valid_until}
     )
 
 

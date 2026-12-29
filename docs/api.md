@@ -10,12 +10,13 @@
 | bank | POST /payees | Add a payee |
 | bank | POST /intents | Create a payment intent |
 | guard | POST /intents | Issue an intent, called by bank |
-| guard | POST /authorizations | Submit a signed intent, with PIN when asked |
+| guard | POST /authorizations | Submit a signed intent with the PIN |
 | guard | GET /reviews | List held payments, needs reviewer token |
 | guard | POST /reviews/{intent_id} | Release or reject a held payment, needs reviewer token |
 | network | GET /accounts/{number} | Account and balance |
 | network | GET /accounts/{number}/transfers | Account history |
-| network | POST /settlements | Settle an approved payment |
+| network | POST /settlements | Settle or hold a payment approved by the guard |
+| network | POST /transfers/{id}/resolve | Release or return a held payment |
 | network | POST /cases | Open a fraud case |
 | network | GET /cases/{id}/trail | Get the money trail |
 | network | POST /cases/{id}/review | Confirm or release tags |

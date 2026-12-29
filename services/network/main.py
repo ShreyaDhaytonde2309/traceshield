@@ -1,4 +1,6 @@
 import time
+from typing import Literal
+from uuid import UUID
 
 from common.db import connect
 from common.devices import device_key
@@ -7,19 +9,29 @@ from common.signing import (
     approval_message,
     device_message,
     guard_public_key,
+    resolution_message,
     verify,
 )
 from fastapi import FastAPI, HTTPException
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+COLUMNS = "id, from_account, to_account, amount_paise, settled_at, status"
+
 app = FastAPI(title="network")
 
 
 class Settlement(BaseModel):
     intent: Intent
+    outcome: Literal["allow", "hold"]
     valid_until: int = Field(strict=True)
     device_signature: str = Field(max_length=200)
+    guard_signature: str = Field(max_length=200)
+
+
+class Resolution(BaseModel):
+    action: Literal["release", "reverse"]
+    valid_until: int = Field(strict=True)
     guard_signature: str = Field(max_length=200)
 
 
@@ -45,8 +57,9 @@ def get_account(number: str):
 def get_transfers(number: str):
     with connect() as db:
         return db.execute(
-            "SELECT id, from_account, to_account, amount_paise, settled_at "
-            "FROM network.transfers WHERE from_account = %s OR to_account = %s "
+            f"SELECT {COLUMNS} FROM network.transfers "
+            "WHERE (from_account = %s AND status <> 'reversed') "
+            "OR (to_account = %s AND status = 'settled') "
             "ORDER BY settled_at DESC LIMIT 100",
             (number, number),
         ).fetchall()
@@ -54,15 +67,25 @@ def get_transfers(number: str):
 
 @app.post("/settlements")
 def settle(settlement: Settlement):
-    intent = settlement.intent
-    if intent.from_account == intent.to_account:
+    if settlement.intent.from_account == settlement.intent.to_account:
         raise HTTPException(422, "accounts must differ")
     try:
         with connect() as db:
             check_signatures(db, settlement)
-            return apply_settlement(db, intent)
+            return apply_settlement(db, settlement)
     except UniqueViolation:
         raise HTTPException(409, "transfer id already used")
+
+
+@app.post("/transfers/{payment_id}/resolve")
+def resolve(payment_id: UUID, resolution: Resolution):
+    if resolution.valid_until < time.time():
+        raise HTTPException(403, "approval expired")
+    message = resolution_message(payment_id, resolution.action, resolution.valid_until)
+    if not verify(guard_public_key(), resolution.guard_signature, message):
+        raise HTTPException(403, "invalid guard signature")
+    with connect() as db:
+        return apply_resolution(db, payment_id, resolution.action)
 
 
 def check_signatures(db, settlement):
@@ -74,27 +97,35 @@ def check_signatures(db, settlement):
         key, settlement.device_signature, device_message(intent)
     ):
         raise HTTPException(403, "invalid device signature")
-    if not verify(
-        guard_public_key(),
-        settlement.guard_signature,
-        approval_message(intent, settlement.valid_until),
-    ):
+    message = approval_message(intent, settlement.valid_until, settlement.outcome)
+    if not verify(guard_public_key(), settlement.guard_signature, message):
         raise HTTPException(403, "invalid guard signature")
 
 
-def apply_settlement(db, intent):
-    numbers = [intent.from_account, intent.to_account]
+def lock_accounts(db, from_account, to_account):
     rows = db.execute(
         "SELECT number, balance_paise FROM network.accounts "
         "WHERE number = ANY(%s) ORDER BY number FOR UPDATE",
-        (numbers,),
+        ([from_account, to_account],),
     ).fetchall()
-    balances = {row["number"]: row["balance_paise"] for row in rows}
-    if len(balances) != 2:
+    if len(rows) != 2:
         raise HTTPException(404, "account not found")
+    return {row["number"]: row["balance_paise"] for row in rows}
+
+
+def change_balance(db, account_number, amount_paise):
+    db.execute(
+        "UPDATE network.accounts SET balance_paise = balance_paise + %s "
+        "WHERE number = %s",
+        (amount_paise, account_number),
+    )
+
+
+def apply_settlement(db, settlement):
+    intent = settlement.intent
+    balances = lock_accounts(db, intent.from_account, intent.to_account)
     existing = db.execute(
-        "SELECT id, from_account, to_account, amount_paise, settled_at "
-        "FROM network.transfers WHERE id = %s",
+        f"SELECT {COLUMNS} FROM network.transfers WHERE id = %s",
         (intent.payment_id,),
     ).fetchone()
     if existing:
@@ -107,24 +138,40 @@ def apply_settlement(db, intent):
         return existing
     if balances[intent.from_account] < intent.amount_paise:
         raise HTTPException(409, "insufficient funds")
-    db.execute(
-        "UPDATE network.accounts SET balance_paise = balance_paise - %s "
-        "WHERE number = %s",
-        (intent.amount_paise, intent.from_account),
-    )
-    db.execute(
-        "UPDATE network.accounts SET balance_paise = balance_paise + %s "
-        "WHERE number = %s",
-        (intent.amount_paise, intent.to_account),
-    )
+    status = "held" if settlement.outcome == "hold" else "settled"
+    change_balance(db, intent.from_account, -intent.amount_paise)
+    if status == "settled":
+        change_balance(db, intent.to_account, intent.amount_paise)
     return db.execute(
-        "INSERT INTO network.transfers (id, from_account, to_account, amount_paise) "
-        "VALUES (%s, %s, %s, %s) "
-        "RETURNING id, from_account, to_account, amount_paise, settled_at",
+        "INSERT INTO network.transfers "
+        "(id, from_account, to_account, amount_paise, status) "
+        f"VALUES (%s, %s, %s, %s, %s) RETURNING {COLUMNS}",
         (
             intent.payment_id,
             intent.from_account,
             intent.to_account,
             intent.amount_paise,
+            status,
         ),
+    ).fetchone()
+
+
+def apply_resolution(db, payment_id, action):
+    target = "settled" if action == "release" else "reversed"
+    transfer = db.execute(
+        f"SELECT {COLUMNS} FROM network.transfers WHERE id = %s FOR UPDATE",
+        (payment_id,),
+    ).fetchone()
+    if transfer is None:
+        raise HTTPException(404, "transfer not found")
+    if transfer["status"] == target:
+        return transfer
+    if transfer["status"] != "held":
+        raise HTTPException(409, f"transfer is {transfer['status']}")
+    lock_accounts(db, transfer["from_account"], transfer["to_account"])
+    owner = "to_account" if action == "release" else "from_account"
+    change_balance(db, transfer[owner], transfer["amount_paise"])
+    return db.execute(
+        f"UPDATE network.transfers SET status = %s WHERE id = %s RETURNING {COLUMNS}",
+        (target, payment_id),
     ).fetchone()
